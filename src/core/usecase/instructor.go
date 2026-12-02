@@ -13,10 +13,32 @@ import (
 )
 
 type InstructorService struct {
-	repo        ports.Store
-	aiCustomers *AICustomerService
-	stats       *StatsService
-	log         *slog.Logger
+	repo          ports.Store
+	aiCustomers   *AICustomerService
+	stats         *StatsService
+	idealExamples *IdealExampleService
+	log           *slog.Logger
+}
+
+// SetIdealExamples turns on the example ideal joke written when a round starts (nil turns it off).
+func (s *InstructorService) SetIdealExamples(svc *IdealExampleService) { s.idealExamples = svc }
+
+// IdealExample returns the round's example ideal joke, starting it if the round
+// has started and none is held (after a restart, or a round started before the
+// feature existed). Nil when the feature is off or the round has not started.
+func (s *InstructorService) IdealExample(ctx context.Context, round *domain.Round) *IdealExample {
+	if s.idealExamples == nil || round == nil || round.StartedAt == nil {
+		return nil
+	}
+	if ex := s.idealExamples.Get(round); ex != nil {
+		return ex
+	}
+	profile, err := s.repo.GetIdealProfile(ctx, round.ID)
+	if err != nil {
+		return nil
+	}
+	s.idealExamples.Ensure(round, profile)
+	return s.idealExamples.Get(round)
 }
 
 func NewInstructorService(repo ports.Store, aiCustomers *AICustomerService, log *slog.Logger) *InstructorService {
@@ -389,6 +411,8 @@ func (s *InstructorService) StartRound(ctx context.Context, roundID int64) (*dom
 			return nil, err
 		}
 	}
+	// The example ideal joke is written in the background: start never waits on the LLM.
+	s.idealExamples.Ensure(round, profile)
 	return round, nil
 }
 

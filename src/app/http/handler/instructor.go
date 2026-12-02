@@ -94,7 +94,11 @@ func (h *InstructorHandler) GetConfig(c *gin.Context) {
 		response.FromDomainError(c, err, middleware.GetRequestID(c))
 		return
 	}
-	response.OK(c, gin.H{"round": dto.ToInstructorRound(round, profile)})
+	body := gin.H{"round": dto.ToInstructorRound(round, profile)}
+	if ex := h.instructorService.IdealExample(c.Request.Context(), round); ex != nil {
+		body["ideal_example"] = dto.ToIdealExample(ex)
+	}
+	response.OK(c, body)
 }
 
 func (h *InstructorHandler) Assign(c *gin.Context) {

@@ -81,7 +81,14 @@ func run() error {
 	defer dispatcher.Stop()
 	defer reconciler.Stop()
 
-	srv := server.New(cfg, log, gameRepo, dispatcher, aiCustomers)
+	// The instructor's example ideal joke needs the real LLM: off for the local
+	// pilot classifiers and the stub, where it would only show made-up grades.
+	var idealExamples *usecase.IdealExampleService
+	if cfg.LLM.Mode == "" && cfg.LLM.Enabled() {
+		idealExamples = usecase.NewIdealExampleService(llm.NewAzureWriter(cfg.LLM), classifier, log)
+	}
+
+	srv := server.New(cfg, log, gameRepo, dispatcher, aiCustomers, server.WithIdealExamples(idealExamples))
 	return srv.Run()
 }
 
