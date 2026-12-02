@@ -47,7 +47,13 @@ func New(
 	repo ports.Store,
 	dispatcher ports.ClassificationDispatcher,
 	aiCustomers *usecase.AICustomerService,
+	opts ...Option,
 ) *Server {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+
 	// Set Gin mode based on log level
 	if cfg.Log.Level == "debug" {
 		gin.SetMode(gin.DebugMode)
@@ -66,6 +72,7 @@ func New(
 	marketingService := usecase.NewMarketingService(repo, dispatcher, log)
 	feedbackService := usecase.NewFeedbackService(repo, log)
 	instructorService := usecase.NewInstructorService(repo, aiCustomers, log)
+	instructorService.SetIdealExamples(o.idealExamples)
 	adminService := usecase.NewAdminAuthService(repo, cfg.Admin.AdminPassword)
 
 	// Create handlers
@@ -238,4 +245,16 @@ func (s *Server) Shutdown() error {
 // Router returns the Gin router for testing.
 func (s *Server) Router() *gin.Engine {
 	return s.router
+}
+
+// Option tunes New without changing its signature for every caller.
+type Option func(*options)
+
+type options struct {
+	idealExamples *usecase.IdealExampleService
+}
+
+// WithIdealExamples writes an example ideal joke for the instructor when a round starts.
+func WithIdealExamples(svc *usecase.IdealExampleService) Option {
+	return func(o *options) { o.idealExamples = svc }
 }
