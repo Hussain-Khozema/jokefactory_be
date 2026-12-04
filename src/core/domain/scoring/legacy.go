@@ -12,6 +12,7 @@ var legacyDimensions = map[domain.Dimension]bool{
 
 // The new categories that old ones map onto.
 const (
+	moderate          = "Moderate"
 	wordplayMedium    = "Medium"
 	timelinessCurrent = "Current events"
 )
@@ -20,9 +21,9 @@ const (
 // (the same mapping migration 0007 applied to stored profiles).
 var legacyCategories = map[domain.Dimension]map[string]string{
 	domain.DimComplexity: {"Very simple": "Simple"},
-	domain.DimWordplay:   {"Light": wordplayMedium, "Moderate": wordplayMedium},
+	domain.DimWordplay:   {"Light": wordplayMedium, moderate: wordplayMedium},
 	domain.DimTimeliness: {
-		"Slightly current": "Moderate", "Current": timelinessCurrent,
+		"Slightly current": moderate, "Current": timelinessCurrent,
 		"Very topical": timelinessCurrent, "Time-sensitive": timelinessCurrent,
 	},
 }
