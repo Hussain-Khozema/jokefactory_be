@@ -205,7 +205,7 @@ func materializeJokeFit(
 		if !ok || cat == "" {
 			return ports.JokeFitMaterialization{}, fmt.Errorf("classifier missing %s for joke %d", dim, j.ID)
 		}
-		if !scoring.IsValidCategory(dim, cat) {
+		if !scoring.IsValidClassification(dim, cat) {
 			return ports.JokeFitMaterialization{}, fmt.Errorf("invalid category %q for %s (joke %d)", cat, dim, j.ID)
 		}
 		classification[dim] = cat
@@ -215,12 +215,20 @@ func materializeJokeFit(
 	for _, dim := range scoring.AllDimensions {
 		dimFits[dim] = scoring.DimFit(dim, profile[dim], classification[dim])
 	}
+	count := max(llm.JokeCount, 1)
+	trueFit := scoring.TrueFit(classification, profile)
+	if count > 1 {
+		// Several jokes released as one: the dimensions are still recorded so
+		// the team sees how each read, but no customer buys it.
+		trueFit = 0
+	}
 	return ports.JokeFitMaterialization{
 		JokeID:     j.ID,
 		RoundID:    roundID,
 		Categories: classification,
 		DimFits:    dimFits,
-		TrueFit:    scoring.TrueFit(classification, profile),
+		TrueFit:    trueFit,
+		JokeCount:  count,
 	}, nil
 }
 

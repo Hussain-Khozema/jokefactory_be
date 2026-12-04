@@ -72,7 +72,7 @@ const (
 	ClassificationFailed ClassificationStatus = "FAILED"
 )
 
-// Dimension identifies one of the six judging dimensions.
+// Dimension identifies one of the five judging dimensions.
 type Dimension string
 
 const (
@@ -84,8 +84,6 @@ const (
 	DimComplexity Dimension = "COMPLEXITY"
 	// DimWordplay is how much wordplay the joke uses.
 	DimWordplay Dimension = "WORDPLAY"
-	// DimTimeliness is how tied the joke is to current events.
-	DimTimeliness Dimension = "TIMELINESS"
 	// DimTitleFit is how well the title matches the joke (intrinsic, graded).
 	DimTitleFit Dimension = "TITLE_FIT"
 )

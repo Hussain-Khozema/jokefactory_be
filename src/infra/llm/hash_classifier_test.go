@@ -80,8 +80,8 @@ func TestHashClassifierSpreadsCorpusFit(t *testing.T) {
 	}
 
 	profile := scoring.IdealProfile(PilotIdeal)
-	hist := make([]int, 7)
-	atLeast4, hi, lo := 0, 0.0, 6.0
+	hist := make([]int, 6)
+	clears, hi, lo := 0, 0.0, 5.0
 	for i, r := range out {
 		cls := scoring.Classification{domain.DimLength: scoring.ClassifyLength(in[i].Text)}
 		for dim, cat := range r.Categories {
@@ -89,25 +89,40 @@ func TestHashClassifierSpreadsCorpusFit(t *testing.T) {
 		}
 		fit := scoring.TrueFit(cls, profile)
 		hist[int(math.Floor(fit))]++
-		if fit >= 4 {
-			atLeast4++
+		if fit >= domain.DefaultBuyThreshold {
+			clears++
 		}
 		hi = math.Max(hi, fit)
 		lo = math.Min(lo, fit)
 	}
-	share := float64(atLeast4) / float64(len(out))
+	share := float64(clears) / float64(len(out))
 	for b, n := range hist {
 		t.Logf("fit [%2d,%2d): %d", b, b+1, n)
 	}
-	t.Logf("share >= 4: %d/%d = %.2f; min %.2f; max %.2f", atLeast4, len(out), share, lo, hi)
+	t.Logf("share clearing the default bar: %d/%d = %.2f; min %.2f; max %.2f", clears, len(out), share, lo, hi)
 
 	if share < 0.25 || share > 0.60 {
-		t.Errorf("share of jokes with fit >= 4 is %.2f, want 0.25..0.60", share)
+		t.Errorf("share of jokes clearing the default bar is %.2f, want 0.25..0.60", share)
 	}
-	if hi < 5.5 {
-		t.Errorf("no joke reaches fit 5.5 (max %.2f)", hi)
+	if hi < 4.5 {
+		t.Errorf("no joke reaches fit 4.5 (max %.2f)", hi)
 	}
 	if lo > 2.5 {
 		t.Errorf("no joke at or below fit 2.5 (min %.2f)", lo)
+	}
+}
+
+func TestCountJokes(t *testing.T) {
+	for text, want := range map[string]int{
+		"Why did the chicken cross the road? To get to the other side.":                1,
+		"1. Why did the chicken cross?\nTo get across.\n2. Knock knock.\nWho's there?": 2,
+		"1. First one\n2. Second one\n3. Third one":                                    3,
+		"I got a 1. on my test.\nThen a 3. on the next one.":                           1,
+		"My list of fears:\n1. Spiders\n3. Mondays":                                    1,
+		"Setup line.\n\nPunchline on its own paragraph, still one joke.":               1,
+	} {
+		if got := countJokes(text); got != want {
+			t.Errorf("countJokes(%q) = %d, want %d", text, got, want)
+		}
 	}
 }

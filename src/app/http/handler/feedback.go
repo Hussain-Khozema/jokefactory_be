@@ -51,6 +51,7 @@ func (h *FeedbackHandler) Get(c *gin.Context) {
 			GoodDimensions:    item.GoodDimensions,
 			ImproveDimensions: item.ImproveDimensions,
 			ImproveHints:      item.ImproveHints,
+			JokeCount:         item.JokeCount,
 		})
 	}
 	response.OK(c, gin.H{"jokes": jokes})

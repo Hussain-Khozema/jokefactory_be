@@ -151,8 +151,9 @@ func (r *Repositories) ListTeamFeedbackJokes(ctx context.Context, roundID, teamI
 			LIMIT $3
 		)
 		SELECT l.joke_id, COALESCE(l.joke_title, ''), l.was_bought, l.published_at,
-		       d.dimension, d.dim_fit, v.category
+		       COALESCE(f.joke_count, 1), d.dimension, d.dim_fit, v.category
 		FROM latest l
+		LEFT JOIN joke_fit f ON f.joke_id = l.joke_id
 		LEFT JOIN joke_dim_fit d ON d.joke_id = l.joke_id
 		LEFT JOIN joke_dimension_values v ON v.joke_id = d.joke_id AND v.dimension = d.dimension
 		ORDER BY l.published_at DESC NULLS LAST, l.joke_id DESC`,
@@ -170,11 +171,12 @@ func (r *Repositories) ListTeamFeedbackJokes(ctx context.Context, roundID, teamI
 			title       string
 			wasBought   bool
 			publishedAt *time.Time
+			jokeCount   int
 			dimension   *string
 			dimFit      *float64
 			category    *string
 		)
-		if err := rows.Scan(&jokeID, &title, &wasBought, &publishedAt, &dimension, &dimFit, &category); err != nil {
+		if err := rows.Scan(&jokeID, &title, &wasBought, &publishedAt, &jokeCount, &dimension, &dimFit, &category); err != nil {
 			return nil, err
 		}
 		row, ok := byID[jokeID]
@@ -185,6 +187,7 @@ func (r *Repositories) ListTeamFeedbackJokes(ctx context.Context, roundID, teamI
 				WasBought:  wasBought,
 				DimFits:    make(map[domain.Dimension]float64),
 				Categories: make(map[domain.Dimension]string),
+				JokeCount:  jokeCount,
 			}
 			byID[jokeID] = row
 			order = append(order, jokeID)

@@ -26,7 +26,6 @@ func ValidIdealProfile() domain.IdealProfile {
 		domain.DimTopic:      "Work",
 		domain.DimComplexity: "Moderate",
 		domain.DimWordplay:   "Medium",
-		domain.DimTimeliness: "Timeless",
 	}
 }
 
@@ -35,7 +34,6 @@ func IdealLLMCats(profile domain.IdealProfile) map[domain.Dimension]string {
 		domain.DimTopic:      profile[domain.DimTopic],
 		domain.DimComplexity: profile[domain.DimComplexity],
 		domain.DimWordplay:   profile[domain.DimWordplay],
-		domain.DimTimeliness: profile[domain.DimTimeliness],
 		domain.DimTitleFit:   "Perfect",
 	}
 }

@@ -9,8 +9,8 @@ import (
 func TestIdealDimensions_ExcludesTitleFit(t *testing.T) {
 	t.Parallel()
 	dims := IdealDimensions()
-	if len(dims) != 5 {
-		t.Fatalf("IdealDimensions len = %d, want 5", len(dims))
+	if len(dims) != 4 {
+		t.Fatalf("IdealDimensions len = %d, want 4", len(dims))
 	}
 	for _, d := range dims {
 		if d == domain.DimTitleFit {
@@ -30,8 +30,8 @@ func TestIsValidCategory(t *testing.T) {
 	if IsValidCategory(domain.DimTopic, "Workplace") {
 		t.Fatal("Workplace is not in the locked Topic list")
 	}
-	if !IsValidCategory(domain.DimTimeliness, "Current events") {
-		t.Fatal("Current events should be valid for Timeliness")
+	if IsValidCategory(domain.DimTopic, "Animals|Work") {
+		t.Fatal("an ideal Topic is one topic")
 	}
 	if IsValidCategory(domain.DimComplexity, "Very simple") {
 		t.Fatal("Very simple was dropped from Complexity")
@@ -48,7 +48,6 @@ func TestValidateIdealProfile(t *testing.T) {
 		domain.DimTopic:      "Work",
 		domain.DimComplexity: "Moderate",
 		domain.DimWordplay:   "Medium",
-		domain.DimTimeliness: "Timeless",
 	}
 	if err := ValidateIdealProfile(good); err != nil {
 		t.Fatalf("valid profile rejected: %v", err)
@@ -80,8 +79,8 @@ func TestValidateIdealProfile(t *testing.T) {
 
 func TestAllDimensionsHaveSpecs(t *testing.T) {
 	t.Parallel()
-	if len(AllDimensions) != 6 {
-		t.Fatalf("AllDimensions len = %d, want 6", len(AllDimensions))
+	if len(AllDimensions) != 5 {
+		t.Fatalf("AllDimensions len = %d, want 5", len(AllDimensions))
 	}
 	for _, d := range AllDimensions {
 		spec, ok := Specs[d]
@@ -94,5 +93,35 @@ func TestAllDimensionsHaveSpecs(t *testing.T) {
 		if spec.Dimension != d {
 			t.Fatalf("%s Specs.Dimension mismatch: %s", d, spec.Dimension)
 		}
+	}
+}
+
+func TestIsValidClassificationTopics(t *testing.T) {
+	t.Parallel()
+	for cat, want := range map[string]bool{
+		"Work":                true,
+		"Animals|Work":        true,
+		"Animals|Work|Family": false, // more than MaxTopics
+		"Work|Work":           false, // repeated
+		"Animals|Workplace":   false, // not a topic
+		"":                    false,
+		"Animals|":            false,
+	} {
+		if got := IsValidClassification(domain.DimTopic, cat); got != want {
+			t.Errorf("IsValidClassification(Topic, %q) = %v, want %v", cat, got, want)
+		}
+	}
+	if IsValidClassification(domain.DimComplexity, "Simple|Moderate") {
+		t.Error("only Topic may hold two categories")
+	}
+}
+
+func TestJoinTopics(t *testing.T) {
+	t.Parallel()
+	if got := JoinTopics([]string{"Animals", " Work ", "Animals", "Family"}); got != "Animals|Work" {
+		t.Fatalf("JoinTopics = %q, want Animals|Work", got)
+	}
+	if got := SplitTopics("Animals|Work"); len(got) != 2 || got[1] != "Work" {
+		t.Fatalf("SplitTopics = %v", got)
 	}
 }

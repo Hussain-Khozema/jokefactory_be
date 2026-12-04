@@ -17,9 +17,12 @@ type ClassificationJob struct {
 
 // JokeFit is the materialized true_fit for one published joke.
 type JokeFit struct {
-	JokeID     int64
-	RoundID    int64
-	TrueFit    float64
+	JokeID  int64
+	RoundID int64
+	TrueFit float64
+	// JokeCount is how many jokes the classifier found in the text; above 1
+	// it was released as one joke but is several, and never sells.
+	JokeCount  int
 	ComputedAt time.Time
 }
 

@@ -111,7 +111,7 @@ func (c *TraitClassifier) Classify(ctx context.Context, jokes []ports.JokeInput)
 			}
 			cats[dim] = traits[dim]
 		}
-		out = append(out, ports.JokeClassification{JokeID: j.JokeID, Categories: cats})
+		out = append(out, ports.JokeClassification{JokeID: j.JokeID, Categories: cats, JokeCount: 1})
 	}
 	return out, nil
 }

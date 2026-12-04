@@ -102,22 +102,23 @@ func persistOneJokeFit(ctx context.Context, tx pgx.Tx, fit ports.JokeFitMaterial
 		}
 	}
 	_, err := tx.Exec(ctx, `
-		INSERT INTO joke_fit (joke_id, round_id, true_fit, computed_at)
-		VALUES ($1, $2, $3, now())
+		INSERT INTO joke_fit (joke_id, round_id, true_fit, joke_count, computed_at)
+		VALUES ($1, $2, $3, $4, now())
 		ON CONFLICT (joke_id) DO UPDATE
 		SET round_id = EXCLUDED.round_id,
 		    true_fit = EXCLUDED.true_fit,
+		    joke_count = EXCLUDED.joke_count,
 		    computed_at = now()`,
-		fit.JokeID, fit.RoundID, fit.TrueFit)
+		fit.JokeID, fit.RoundID, fit.TrueFit, max(fit.JokeCount, 1))
 	return err
 }
 
 func (r *Repositories) GetJokeFit(ctx context.Context, jokeID int64) (*domain.JokeFit, error) {
 	var f domain.JokeFit
 	err := r.pg.Pool.QueryRow(ctx, `
-		SELECT joke_id, round_id, true_fit, computed_at
+		SELECT joke_id, round_id, true_fit, joke_count, computed_at
 		FROM joke_fit WHERE joke_id = $1`, jokeID).Scan(
-		&f.JokeID, &f.RoundID, &f.TrueFit, &f.ComputedAt)
+		&f.JokeID, &f.RoundID, &f.TrueFit, &f.JokeCount, &f.ComputedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.NewNotFoundError("joke_fit")

@@ -3,13 +3,13 @@ package domain
 import "testing"
 
 // The defaults the course asks for: one cost ($0.50 per released joke), a
-// $5 customer budget, a $20 starting balance, buy threshold 4 of 6 with no
+// $5 customer budget, a $20 starting balance, buy threshold 3.5 of 5 with no
 // uncertainty, and 2 customers per team arriving every minute.
 func TestDefaults(t *testing.T) {
 	for _, n := range []int{1, 2} {
 		cfg := DefaultRoundConfigFor(n)
-		if cfg.BuyThreshold != 4 || cfg.Jitter != 0 || cfg.PreferenceBase != 5 {
-			t.Fatalf("round %d buy threshold %v, jitter %v, preference base %v; want 4, 0, 5",
+		if cfg.BuyThreshold != 3.5 || cfg.Jitter != 0 || cfg.PreferenceBase != 5 {
+			t.Fatalf("round %d buy threshold %v, jitter %v, preference base %v; want 3.5, 0, 5",
 				n, cfg.BuyThreshold, cfg.Jitter, cfg.PreferenceBase)
 		}
 		if cfg.CostOfPublishing != 0.5 || cfg.HostingFeePerJokeMinute != 0 || cfg.StorageFeePerJokeMinute != 0 ||

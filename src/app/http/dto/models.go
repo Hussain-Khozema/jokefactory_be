@@ -62,6 +62,9 @@ type FeedbackJoke struct {
 	// ImproveHints maps a missed ordinal dimension to LOWER or HIGHER: which
 	// way to move along its scale, never how far.
 	ImproveHints map[string]string `json:"improve_hints"`
+	// JokeCount is how many separate jokes the classifier found in the text.
+	// Above 1, Marketing released several jokes as one and no customer buys it.
+	JokeCount int `json:"joke_count"`
 }
 
 // ConfigRequest updates round configuration (instructor).

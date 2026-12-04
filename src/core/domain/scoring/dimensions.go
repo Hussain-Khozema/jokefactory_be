@@ -1,6 +1,11 @@
 package scoring
 
-import "jokefactory/src/core/domain"
+import (
+	"slices"
+	"strings"
+
+	"jokefactory/src/core/domain"
+)
 
 // Type describes how a dimension contributes to dim_fit.
 type Type string
@@ -23,13 +28,12 @@ type DimensionSpec struct {
 	HasIdeal bool
 }
 
-// AllDimensions is the fixed order used when summing true_fit (0–6).
+// AllDimensions is the fixed order used when summing true_fit (0–5).
 var AllDimensions = []domain.Dimension{
 	domain.DimLength,
 	domain.DimTopic,
 	domain.DimComplexity,
 	domain.DimWordplay,
-	domain.DimTimeliness,
 	domain.DimTitleFit,
 }
 
@@ -64,12 +68,6 @@ var Specs = map[domain.Dimension]DimensionSpec{
 		Categories: []string{"None", "Medium", "Heavy"},
 		HasIdeal:   true,
 	},
-	domain.DimTimeliness: {
-		Dimension:  domain.DimTimeliness,
-		Scoring:    Ordinal,
-		Categories: []string{"Current events", "Moderate", "Timeless"},
-		HasIdeal:   true,
-	},
 	domain.DimTitleFit: {
 		Dimension:  domain.DimTitleFit,
 		Scoring:    Graded,
@@ -99,6 +97,59 @@ func LLMDimensions() []domain.Dimension {
 		}
 	}
 	return out
+}
+
+// MaxTopics is how many topics the classifier may give one joke. A joke that
+// is about two things matches a customer who wants either; the cap keeps a
+// joke from claiming every topic.
+const MaxTopics = 2
+
+// TopicSeparator joins a joke's topics into its one stored Topic category,
+// most fitting first: "Animals|Work".
+const TopicSeparator = "|"
+
+// SplitTopics returns the topics in a joke's stored Topic category.
+func SplitTopics(category string) []string {
+	if category == "" {
+		return nil
+	}
+	return strings.Split(category, TopicSeparator)
+}
+
+// JoinTopics stores topics as one Topic category: duplicates and blanks are
+// dropped and at most MaxTopics are kept, in the order given.
+func JoinTopics(topics []string) string {
+	kept := make([]string, 0, MaxTopics)
+	for _, t := range topics {
+		t = strings.TrimSpace(t)
+		if t == "" || slices.Contains(kept, t) {
+			continue
+		}
+		kept = append(kept, t)
+		if len(kept) == MaxTopics {
+			break
+		}
+	}
+	return strings.Join(kept, TopicSeparator)
+}
+
+// IsValidClassification reports whether category is a valid classification of
+// a joke on dim: one allowed category, or for Topic one to MaxTopics distinct
+// allowed topics joined by TopicSeparator.
+func IsValidClassification(dim domain.Dimension, category string) bool {
+	if dim != domain.DimTopic {
+		return IsValidCategory(dim, category)
+	}
+	topics := SplitTopics(category)
+	if len(topics) == 0 || len(topics) > MaxTopics || JoinTopics(topics) != category {
+		return false
+	}
+	for _, t := range topics {
+		if !IsValidCategory(dim, t) {
+			return false
+		}
+	}
+	return true
 }
 
 // IsValidCategory reports whether category is in the allowed list for dim.

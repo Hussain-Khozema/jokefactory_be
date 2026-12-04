@@ -7,7 +7,7 @@ const (
 	DefaultCostOfPublishing      = 0.5
 	DefaultCostOfDiscard         = 0.0
 	DefaultCustomerCount         = 150
-	DefaultBuyThreshold          = 4.0
+	DefaultBuyThreshold          = 3.5 // of a possible 5
 	DefaultJitter                = 0.0
 	DefaultSwapMargin            = 0.5
 	DefaultFeedbackJokeCount     = 3
