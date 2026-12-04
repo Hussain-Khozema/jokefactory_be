@@ -54,6 +54,14 @@ type Round struct {
 	// CustomersPerTeam × the staffed teams. 0 keeps CustomerCount as set.
 	CustomersPerTeam int
 
+	// Steady arrivals (see RoundConfig): the per-team rate, and the team
+	// count it was sized for at start.
+	CustomersPerMinutePerTeam float64
+	MarketTeams               int
+
+	// StartingBalance is each team's cash at the start of the round.
+	StartingBalance float64
+
 	StartedAt      *time.Time
 	EndedAt        *time.Time
 	CreatedAt      time.Time
@@ -122,6 +130,9 @@ type AICustomer struct {
 	// once they have, so they are never served twice. Both nil in CLASSIC.
 	ArrivesAt *time.Time
 	ShoppedAt *time.Time
+	// ArrivalSeq numbers steady arrivals (1, 2, …) so each is created once;
+	// nil for customers generated at start.
+	ArrivalSeq *int
 }
 
 // Purchase is one AI customer's holding of a published joke.

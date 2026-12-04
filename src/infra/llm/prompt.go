@@ -13,27 +13,25 @@ const (
 	systemPrompt = `You are a precise joke classifier. You will be given one or more jokes (each with a title)
 and a set of dimensions, each with an allowed list of categories. For EACH joke and EACH dimension,
 choose EXACTLY ONE category from its allowed list that best describes the joke.
-If none of the normal categories fit, choose "None of the above" for that dimension.
 Do not invent categories. Respond ONLY with JSON matching the provided schema.
 
-Judge "title_fit" as how well the title matches the joke's actual theme/subject.`
+Judge "title_fit" as how well the title matches the joke's actual theme/subject.
+Judge "wordplay" as None (no play on words), Medium (one pun or double meaning
+that supports the joke) or Heavy (the joke rests on puns or word tricks).
+Judge "timeliness" as Current events (it depends on recent news or trends),
+Moderate (it refers to things of this era, such as smartphones or streaming,
+but no specific news) or Timeless (it would have worked decades ago).`
 
 	jsonSchemaType = "type"
 )
 
 // jsonKey maps domain dimensions to the structured-output property names.
 var jsonKey = map[domain.Dimension]string{
-	domain.DimTopic:       "topic",
-	domain.DimHumorStyle:  "humor_style",
-	domain.DimComplexity:  "complexity",
-	domain.DimEdginess:    "edginess",
-	domain.DimStructure:   "structure",
-	domain.DimWordplay:    "wordplay",
-	domain.DimFreshness:   "freshness",
-	domain.DimSetupPayoff: "setup_payoff",
-	domain.DimClarity:     "clarity",
-	domain.DimEnergy:      "energy",
-	domain.DimTitleFit:    "title_fit",
+	domain.DimTopic:      "topic",
+	domain.DimComplexity: "complexity",
+	domain.DimWordplay:   "wordplay",
+	domain.DimTimeliness: "timeliness",
+	domain.DimTitleFit:   "title_fit",
 }
 
 func buildUserPrompt(jokes []ports.JokeInput) string {

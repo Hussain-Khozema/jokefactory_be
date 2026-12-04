@@ -54,13 +54,13 @@ func TestPreMarketingFlow(t *testing.T) {
 
 	cfg := domain.DefaultRoundConfig()
 	cfg.BatchSize = 2
-	cfg.BuyThreshold = 7.5
+	cfg.BuyThreshold = 3.5
 	profile := testutil.ValidIdealProfile()
 	result, err := instructor.Config(ctx, 1, &cfg, profile)
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
-	if result.Round.BatchSize != 2 || result.Round.BuyThreshold != 7.5 {
+	if result.Round.BatchSize != 2 || result.Round.BuyThreshold != 3.5 {
 		t.Fatalf("config not persisted: %+v", result.Round)
 	}
 	if len(result.IdealProfile) != len(scoring.IdealDimensions()) {

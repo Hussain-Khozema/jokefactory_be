@@ -14,9 +14,6 @@ const (
 	Graded Type = "graded"
 )
 
-// CatchAll is the sentinel category that scores 0 against any normal ideal.
-const CatchAll = "None of the above"
-
 // DimensionSpec holds the static configuration for one judging dimension.
 type DimensionSpec struct {
 	Dimension  domain.Dimension
@@ -26,23 +23,18 @@ type DimensionSpec struct {
 	HasIdeal bool
 }
 
-// AllDimensions is the fixed order used when summing true_fit (0–12).
+// AllDimensions is the fixed order used when summing true_fit (0–6).
 var AllDimensions = []domain.Dimension{
 	domain.DimLength,
 	domain.DimTopic,
-	domain.DimHumorStyle,
 	domain.DimComplexity,
-	domain.DimEdginess,
-	domain.DimStructure,
 	domain.DimWordplay,
-	domain.DimFreshness,
-	domain.DimSetupPayoff,
-	domain.DimClarity,
-	domain.DimEnergy,
+	domain.DimTimeliness,
 	domain.DimTitleFit,
 }
 
 // Specs is the single source of truth for category lists and scoring types.
+// Ordinal category lists are ordered: adjacency is defined by position.
 var Specs = map[domain.Dimension]DimensionSpec{
 	domain.DimLength: {
 		Dimension:  domain.DimLength,
@@ -60,75 +52,23 @@ var Specs = map[domain.Dimension]DimensionSpec{
 		},
 		HasIdeal: true,
 	},
-	domain.DimHumorStyle: {
-		Dimension: domain.DimHumorStyle,
-		Scoring:   Categorical,
-		Categories: []string{
-			"Pun", "Observational", "Irony", "Absurdity", "Exaggeration",
-			"Self-deprecating", "Anti-joke", "Callback", CatchAll,
-		},
-		HasIdeal: true,
-	},
 	domain.DimComplexity: {
-		Dimension: domain.DimComplexity,
-		Scoring:   Ordinal,
-		Categories: []string{
-			"Very simple", "Simple", "Moderate", "Thoughtful", "Expert",
-		},
-		HasIdeal: true,
-	},
-	domain.DimEdginess: {
-		Dimension:  domain.DimEdginess,
-		Scoring:    Categorical,
-		Categories: []string{"Clean", "Slightly edgy", CatchAll},
+		Dimension:  domain.DimComplexity,
+		Scoring:    Ordinal,
+		Categories: []string{"Simple", "Moderate", "Thoughtful", "Expert"},
 		HasIdeal:   true,
-	},
-	domain.DimStructure: {
-		Dimension: domain.DimStructure,
-		Scoring:   Categorical,
-		Categories: []string{
-			"One-liner", "Setup–punchline", "Question–answer", "Short story",
-			"Dialogue/conversation", "List/build-up", CatchAll,
-		},
-		HasIdeal: true,
 	},
 	domain.DimWordplay: {
 		Dimension:  domain.DimWordplay,
 		Scoring:    Ordinal,
-		Categories: []string{"None", "Light", "Moderate", "Heavy"},
+		Categories: []string{"None", "Medium", "Heavy"},
 		HasIdeal:   true,
 	},
-	domain.DimFreshness: {
-		Dimension: domain.DimFreshness,
-		Scoring:   Ordinal,
-		Categories: []string{
-			"Timeless", "Slightly current", "Current", "Very topical", "Time-sensitive",
-		},
-		HasIdeal: true,
-	},
-	domain.DimSetupPayoff: {
-		Dimension: domain.DimSetupPayoff,
-		Scoring:   Ordinal,
-		Categories: []string{
-			"Immediate", "Quick", "Balanced", "Long", "Very long build",
-		},
-		HasIdeal: true,
-	},
-	domain.DimClarity: {
-		Dimension: domain.DimClarity,
-		Scoring:   Ordinal,
-		Categories: []string{
-			"Crystal clear", "Mostly clear", "Slightly ambiguous", "Ambiguous", "Reinterpretation",
-		},
-		HasIdeal: true,
-	},
-	domain.DimEnergy: {
-		Dimension: domain.DimEnergy,
-		Scoring:   Ordinal,
-		Categories: []string{
-			"Deadpan", "Low", "Conversational", "Animated", "High-energy", CatchAll,
-		},
-		HasIdeal: true,
+	domain.DimTimeliness: {
+		Dimension:  domain.DimTimeliness,
+		Scoring:    Ordinal,
+		Categories: []string{"Current events", "Moderate", "Timeless"},
+		HasIdeal:   true,
 	},
 	domain.DimTitleFit: {
 		Dimension:  domain.DimTitleFit,
@@ -138,7 +78,7 @@ var Specs = map[domain.Dimension]DimensionSpec{
 	},
 }
 
-// IdealDimensions are the 11 dimensions that have an instructor ideal selector
+// IdealDimensions are the dimensions that have an instructor ideal selector
 // (excludes Title Fit).
 func IdealDimensions() []domain.Dimension {
 	out := make([]domain.Dimension, 0, len(AllDimensions)-1)
@@ -150,7 +90,7 @@ func IdealDimensions() []domain.Dimension {
 	return out
 }
 
-// LLMDimensions are the 11 dimensions classified by the LLM (excludes Length).
+// LLMDimensions are the dimensions classified by the LLM (every one but Length).
 func LLMDimensions() []domain.Dimension {
 	out := make([]domain.Dimension, 0, len(AllDimensions)-1)
 	for _, d := range AllDimensions {
@@ -175,13 +115,8 @@ func IsValidCategory(dim domain.Dimension, category string) bool {
 	return false
 }
 
-// IsCatchAll reports whether category is the catch-all sentinel.
-func IsCatchAll(category string) bool {
-	return category == CatchAll
-}
-
-// ValidateIdealProfile checks that profile covers all 11 ideal dimensions
-// with categories allowed by Specs. Catch-all is rejected as an ideal.
+// ValidateIdealProfile checks that profile covers every ideal dimension with a
+// category allowed by Specs, and names no other dimension.
 func ValidateIdealProfile(profile domain.IdealProfile) error {
 	if len(profile) == 0 {
 		return domain.NewValidationError("ideal_profile", "ideal_profile is required")
@@ -193,9 +128,6 @@ func ValidateIdealProfile(profile domain.IdealProfile) error {
 		}
 		if !IsValidCategory(dim, cat) {
 			return domain.NewValidationError("ideal_profile", "invalid category for "+string(dim))
-		}
-		if IsCatchAll(cat) {
-			return domain.NewValidationError("ideal_profile", "catch-all is not a valid ideal for "+string(dim))
 		}
 	}
 	for dim := range profile {
@@ -229,3 +161,6 @@ var titleFitGrades = map[string]float64{
 	"Weak":     0.25,
 	"Mismatch": 0.0,
 }
+
+// MaxFit is the highest TrueFit a joke can score: 1 per dimension.
+func MaxFit() float64 { return float64(len(AllDimensions)) }

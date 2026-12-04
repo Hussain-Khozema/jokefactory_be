@@ -92,7 +92,7 @@ func TestTraitClassifierFallsBackToHashForOtherText(t *testing.T) {
 }
 
 func TestTraitClassifierRefusesABadCorpus(t *testing.T) {
-	good := `{"id":"T1","title":"t","text":"one two three four five six seven","traits":{"LENGTH":"Short","TOPIC":"Work","HUMOR_STYLE":"Pun","COMPLEXITY":"Simple","EDGINESS":"Clean","STRUCTURE":"One-liner","WORDPLAY":"None","FRESHNESS":"Timeless","SETUP_PAYOFF":"Quick","CLARITY":"Crystal clear","ENERGY":"Low"}}`
+	good := `{"id":"T1","title":"t","text":"one two three four five six seven","traits":{"LENGTH":"Short","TOPIC":"Work","COMPLEXITY":"Simple","WORDPLAY":"None","TIMELINESS":"Timeless"}}`
 	if _, err := newTraitClassifier([]byte(`{"version":1,"seed":"s","jokes":[` + good + `]}`)); err != nil {
 		t.Fatalf("a good one-joke corpus: %v", err)
 	}
@@ -100,10 +100,10 @@ func TestTraitClassifierRefusesABadCorpus(t *testing.T) {
 		"wrong version": `{"version":2,"seed":"s","jokes":[` + good + `]}`,
 		"no jokes":      `{"version":1,"seed":"s","jokes":[]}`,
 		"repeated text": `{"version":1,"seed":"s","jokes":[` + good + `,` + strings.Replace(good, `"T1"`, `"T2"`, 1) + `]}`,
-		"catch-all":     `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `"Low"`, `"None of the above"`, 1) + `]}`,
+		"dropped level": `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `"Simple"`, `"Very simple"`, 1) + `]}`,
 		"unknown topic": `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `"Work"`, `"Weather"`, 1) + `]}`,
 		"wrong length":  `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `"Short"`, `"Long"`, 1) + `]}`,
-		"missing trait": `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `,"ENERGY":"Low"`, ``, 1) + `]}`,
+		"missing trait": `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `,"TIMELINESS":"Timeless"`, ``, 1) + `]}`,
 	} {
 		if _, err := newTraitClassifier([]byte(raw)); err == nil {
 			t.Errorf("%s: accepted; want an error", name)
@@ -111,8 +111,8 @@ func TestTraitClassifierRefusesABadCorpus(t *testing.T) {
 	}
 }
 
-// The corpus scores as the pilot expects against PilotIdeal: most jokes far
-// from the customers' bar of 8, a few (2–6 %) over it.
+// The corpus scores as the pilot expects against PilotIdeal: most jokes below
+// the customers' default bar of 4, about 1 in 6 (12–22 %) at or over it.
 func TestTraitCorpusFitAgainstThePilotIdeal(t *testing.T) {
 	c, err := NewTraitClassifier()
 	if err != nil {
@@ -133,11 +133,11 @@ func TestTraitCorpusFitAgainstThePilotIdeal(t *testing.T) {
 		for dim, cat := range r.Categories {
 			cls[dim] = cat
 		}
-		if scoring.TrueFit(cls, scoring.IdealProfile(PilotIdeal)) >= 8 {
+		if scoring.TrueFit(cls, scoring.IdealProfile(PilotIdeal)) >= 4 {
 			over++
 		}
 	}
-	if share := float64(over) / float64(len(out)); share < 0.02 || share > 0.06 {
-		t.Fatalf("%d of %d jokes clear 8; want 2–6 %%", over, len(out))
+	if share := float64(over) / float64(len(out)); share < 0.12 || share > 0.22 {
+		t.Fatalf("%d of %d jokes clear 4; want 12–22 %%", over, len(out))
 	}
 }

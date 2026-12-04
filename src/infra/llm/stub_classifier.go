@@ -12,7 +12,7 @@ import (
 
 // StubClassifier returns deterministic categories for local/dev/tests.
 // When Fixed is set for a joke ID, those categories are used; otherwise every
-// LLM dimension is filled with the first non-catch-all category from Specs.
+// LLM dimension is filled with the first category from Specs.
 type StubClassifier struct {
 	Fixed map[int64]map[domain.Dimension]string
 	Err   error
@@ -41,14 +41,8 @@ func (s StubClassifier) Classify(_ context.Context, jokes []ports.JokeInput) ([]
 }
 
 func defaultCategory(dim domain.Dimension) string {
-	spec := scoring.Specs[dim]
-	for _, c := range spec.Categories {
-		if !scoring.IsCatchAll(c) {
-			return c
-		}
-	}
-	if len(spec.Categories) > 0 {
-		return spec.Categories[0]
+	if cats := scoring.Specs[dim].Categories; len(cats) > 0 {
+		return cats[0]
 	}
 	return ""
 }

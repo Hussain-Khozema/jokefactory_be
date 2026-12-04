@@ -35,8 +35,9 @@ func TestLoginAndResetGiveRound1FiveAndRound2Ten(t *testing.T) {
 			}
 			if rd.BatchSize != want.batchSize || rd.Status != domain.RoundConfigured || rd.MarketMode != domain.MarketLean ||
 				rd.ShippingFeeStandard != 0 || rd.StorageFeePerJokeMinute != 0 || rd.CostOfDiscard != 0 ||
-				rd.CostOfPublishing != 0.1 || rd.HostingFeePerJokeMinute != 0.05 || rd.StartedAt != nil {
-				t.Fatalf("%s: round %d = %+v; want CONFIGURED LEAN, batch size %d, the two costs",
+				rd.CostOfPublishing != 0.5 || rd.HostingFeePerJokeMinute != 0 || rd.StartedAt != nil ||
+				rd.StartingBalance != 20 || rd.CustomersPerMinutePerTeam != 2 {
+				t.Fatalf("%s: round %d = %+v; want CONFIGURED LEAN, batch size %d, the default costs and arrivals",
 					when, want.id, rd, want.batchSize)
 			}
 		}

@@ -29,12 +29,13 @@ FROM profits
 ORDER BY team_id`
 
 // leanChartBatchesSQL lists every submitted batch of round $1 with its joke
-// rows, published jokes, jokes ever sold and first sale. first_sale has one
+// rows, published and discarded jokes, jokes ever sold and first sale. first_sale has one
 // row per joke, so the LEFT JOINs never fan a joke out.
 const leanChartBatchesSQL = leanChartFirstSaleCTE + `
 SELECT b.batch_id, b.team_id, b.submitted_at, b.processed_at,
        COUNT(j.joke_id)::int                                         AS joke_rows,
        (COUNT(*) FILTER (WHERE j.publish_status = 'PUBLISHED'))::int AS published,
+       (COUNT(*) FILTER (WHERE j.publish_status = 'DISCARDED'))::int AS discarded,
        COUNT(fs.joke_id)::int                                        AS sold,
        MIN(fs.first_sold_at)                                         AS first_sold_at
 FROM batches b
@@ -114,7 +115,7 @@ func leanChartBatches(ctx context.Context, tx pgx.Tx, roundID int64) ([]ports.Le
 	for rows.Next() {
 		var b ports.LeanChartBatchRow
 		if err := rows.Scan(&b.BatchID, &b.TeamID, &b.SubmittedAt, &b.ProcessedAt,
-			&b.JokeRows, &b.Published, &b.Sold, &b.FirstSoldAt); err != nil {
+			&b.JokeRows, &b.Published, &b.Discarded, &b.Sold, &b.FirstSoldAt); err != nil {
 			return nil, err
 		}
 		b.SubmittedAt = b.SubmittedAt.UTC()

@@ -94,7 +94,6 @@ func TestFeedbackService(t *testing.T) {
 	}
 	mixed[domain.DimLength] = 0
 	mixed[domain.DimTopic] = 0
-	mixed[domain.DimHumorStyle] = 0
 	mixed[domain.DimComplexity] = 0
 
 	_ = publishAndFit("Older Joke", mixed, false)
@@ -104,10 +103,8 @@ func TestFeedbackService(t *testing.T) {
 	// The newest joke misses everything and is classified off the ideal on every
 	// ordered scale, so each ordinal dimension it shows carries a direction.
 	cats = map[domain.Dimension]string{
-		domain.DimLength: "Long", domain.DimTopic: "Food", domain.DimHumorStyle: "Pun",
-		domain.DimComplexity: "Expert", domain.DimEdginess: "Slightly edgy", domain.DimStructure: "One-liner",
-		domain.DimWordplay: "None", domain.DimFreshness: "Current", domain.DimSetupPayoff: "Immediate",
-		domain.DimClarity: "Ambiguous", domain.DimEnergy: "Deadpan", domain.DimTitleFit: "Weak",
+		domain.DimLength: "Long", domain.DimTopic: "Food", domain.DimComplexity: "Expert",
+		domain.DimWordplay: "None", domain.DimTimeliness: "Current events", domain.DimTitleFit: "Weak",
 	}
 	newestID := publishAndFit("Newest", allFail, false)
 
@@ -124,15 +121,15 @@ func TestFeedbackService(t *testing.T) {
 	if !items[1].WasBought {
 		t.Fatal("Corporate Comedy should be was_bought=true")
 	}
-	// Each joke walks the dimensions from its own starting point (jokeID mod 12).
+	// Each joke walks the dimensions from its own starting point (jokeID mod the dimension count).
 	wantGood, wantImprove := usecase.SelectFeedbackDimensionsFrom(mixed, 0.75, usecase.FeedbackStart(newerID))
 	if !reflect.DeepEqual(items[1].ImproveDimensions, wantImprove) || !reflect.DeepEqual(items[1].GoodDimensions, wantGood) {
 		t.Fatalf("mixed good=%v improve=%v, want good=%v improve=%v",
 			items[1].GoodDimensions, items[1].ImproveDimensions, wantGood, wantImprove)
 	}
-	failed := map[string]bool{"LENGTH": true, "TOPIC": true, "HUMOR_STYLE": true, "COMPLEXITY": true}
-	if len(items[1].ImproveDimensions) != 3 || len(items[1].GoodDimensions) != 2 {
-		t.Fatalf("mixed wants 3 improve + 2 good, got %v / %v", items[1].ImproveDimensions, items[1].GoodDimensions)
+	failed := map[string]bool{"LENGTH": true, "TOPIC": true, "COMPLEXITY": true}
+	if len(items[1].ImproveDimensions) != 2 || len(items[1].GoodDimensions) != 1 {
+		t.Fatalf("mixed wants 2 improve + 1 good, got %v / %v", items[1].ImproveDimensions, items[1].GoodDimensions)
 	}
 	for _, d := range items[1].ImproveDimensions {
 		if !failed[d] {
@@ -150,8 +147,7 @@ func TestFeedbackService(t *testing.T) {
 	}
 	wantHint := map[string]string{
 		"LENGTH": usecase.HintLower, "COMPLEXITY": usecase.HintLower, "WORDPLAY": usecase.HintHigher,
-		"FRESHNESS": usecase.HintLower, "SETUP_PAYOFF": usecase.HintHigher, "CLARITY": usecase.HintLower,
-		"ENERGY": usecase.HintHigher,
+		"TIMELINESS": usecase.HintHigher,
 	}
 	if len(items[0].ImproveDimensions) == 0 {
 		t.Fatal("newest joke has no improve dimensions")

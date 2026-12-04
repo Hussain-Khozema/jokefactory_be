@@ -20,6 +20,7 @@ func TestSwapWhenOutOfBudget(t *testing.T) {
 	ai := usecase.NewAICustomerService(store, rng, log)
 
 	defaults := domain.DefaultRoundConfig()
+	defaults.CustomersPerMinutePerTeam = 0 // customers generated at start
 	defaults.CustomerCount = 1
 	defaults.CustomerBudget = 1
 	defaults.MarketPrice = 1
@@ -87,6 +88,7 @@ func TestBelowThresholdSkipped(t *testing.T) {
 	ai := usecase.NewAICustomerService(store, rng, log)
 
 	defaults := domain.DefaultRoundConfig()
+	defaults.CustomersPerMinutePerTeam = 0 // customers generated at start
 	defaults.CustomerCount = 5
 	defaults.BuyThreshold = 10
 	defaults.Jitter = 0

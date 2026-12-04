@@ -28,6 +28,37 @@ func (r *Repositories) ReplaceAICustomers(ctx context.Context, roundID int64, cu
 	})
 }
 
+// LastArrivalSeq returns the highest arrival_seq of the round's customers, 0
+// when there are none.
+func (r *Repositories) LastArrivalSeq(ctx context.Context, roundID int64) (int, error) {
+	var last int
+	err := r.pg.Pool.QueryRow(ctx, `
+		SELECT COALESCE(MAX(arrival_seq), 0) FROM ai_customers WHERE round_id = $1`, roundID).Scan(&last)
+	return last, err
+}
+
+// InsertArrivals inserts steady-arrival customers in one transaction. The
+// partial unique index on (round_id, arrival_seq) makes a concurrent
+// caller's duplicate a no-op, so each arrival exists exactly once.
+func (r *Repositories) InsertArrivals(ctx context.Context, roundID int64, customers []domain.AICustomer) error {
+	if len(customers) == 0 {
+		return nil
+	}
+	return r.pg.WithTx(ctx, func(tx pgx.Tx) error {
+		for _, c := range customers {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO ai_customers
+					(round_id, personal_threshold, starting_budget, remaining_budget, arrives_at, arrival_seq)
+				VALUES ($1, $2, $3, $4, $5, $6)
+				ON CONFLICT (round_id, arrival_seq) WHERE arrival_seq IS NOT NULL DO NOTHING`,
+				roundID, c.PersonalThreshold, c.StartingBudget, c.RemainingBudget, c.ArrivesAt, c.ArrivalSeq); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func (r *Repositories) ListAICustomers(ctx context.Context, roundID int64) ([]domain.AICustomer, error) {
 	rows, err := r.pg.Pool.Query(ctx, `
 		SELECT ai_customer_id, round_id, personal_threshold, starting_budget, remaining_budget, created_at,

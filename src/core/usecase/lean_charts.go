@@ -12,6 +12,10 @@ import (
 // MaxLeanChartSamples caps the idle and sell-through series of the lean charts.
 const MaxLeanChartSamples = 120
 
+// steadySamplingWindowSeconds stands in for the arrival window when sampling
+// a steady-arrival round, giving a one-minute sample step.
+const steadySamplingWindowSeconds = 15 * 60
+
 // LeanWaste is a team's cost of waste by kind, in dollars. The JSON keys
 // predate the fee names: Setup is the shipping fee, Waiting the storage fee and
 // Shelf the hosting fee, so Setup + Waiting + Shelf equals the leaderboard's
@@ -33,14 +37,18 @@ type IdleSample struct {
 	Shelf   float64 `json:"shelf"`
 }
 
-// LeanChartsBatch is one submitted batch. SentS is seconds from the round's
-// start; FirstSaleS is seconds from the batch being sent to its first sale,
-// nil (JSON null) while none of its jokes has sold.
+// LeanChartsBatch is one submitted batch. SentS and ProcessedS are seconds
+// from the round's start (ProcessedS nil while Marketing has not decided);
+// FirstSaleS is seconds from the batch being sent to its first sale, nil
+// (JSON null) while none of its jokes has sold. Discarded counts the jokes
+// Marketing discarded.
 type LeanChartsBatch struct {
 	Seq        int      `json:"seq"`
 	SentS      float64  `json:"sent_s"`
+	ProcessedS *float64 `json:"processed_s"`
 	Jokes      int      `json:"jokes"`
 	Published  int      `json:"published"`
+	Discarded  int      `json:"discarded"`
 	Sold       int      `json:"sold"`
 	FirstSaleS *float64 `json:"first_sale_s"`
 }
@@ -126,15 +134,21 @@ func BuildLeanCharts(round *domain.Round, rows *ports.LeanChartRows) LeanCharts 
 			SellThrough: []SellThroughSample{},
 		},
 	}
-	step, count := LeanChartSampling(round.ArrivalWindowSeconds, 0)
+	window := round.ArrivalWindowSeconds
+	if steadyArrivals(round) {
+		// No arrival window: sample once a minute (window / 15 = 60 s)
+		// until the round is long enough to need a wider step.
+		window = steadySamplingWindowSeconds
+	}
+	// Before Start there is a step but nothing to sample yet.
+	step, _ := LeanChartSampling(window, 0)
+	count := 0
 	var sec func(time.Time) float64
 	if round.StartedAt != nil {
 		start := round.StartedAt.UTC()
 		out.StartedAt = &start
 		sec = func(at time.Time) float64 { return at.Sub(start).Seconds() }
-		step, count = LeanChartSampling(round.ArrivalWindowSeconds, sec(rows.ClockEnd))
-	} else {
-		count = 0
+		step, count = LeanChartSampling(window, sec(rows.ClockEnd))
 	}
 	out.SampleSeconds = step
 
@@ -178,7 +192,11 @@ func BuildLeanCharts(round *domain.Round, rows *ports.LeanChartRows) LeanCharts 
 			for i, b := range batches {
 				p := LeanChartsBatch{
 					Seq: i + 1, SentS: sec(b.SubmittedAt), Jokes: jokesIn(b),
-					Published: b.Published, Sold: b.Sold,
+					Published: b.Published, Discarded: b.Discarded, Sold: b.Sold,
+				}
+				if b.ProcessedAt != nil {
+					v := sec(*b.ProcessedAt)
+					p.ProcessedS = &v
 				}
 				if b.FirstSoldAt != nil {
 					v := b.FirstSoldAt.Sub(b.SubmittedAt).Seconds()

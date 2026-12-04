@@ -103,6 +103,9 @@ func (st *Store) GetLeanChartRows(ctx context.Context, roundID int64) (*ports.Le
 					row.FirstSoldAt = &s
 				}
 			}
+			if j.PublishStatus == domain.PublishDiscarded {
+				row.Discarded++
+			}
 			if j.PublishStatus != domain.PublishPublished {
 				continue
 			}

@@ -9,8 +9,8 @@ import (
 func TestIdealDimensions_ExcludesTitleFit(t *testing.T) {
 	t.Parallel()
 	dims := IdealDimensions()
-	if len(dims) != 11 {
-		t.Fatalf("IdealDimensions len = %d, want 11", len(dims))
+	if len(dims) != 5 {
+		t.Fatalf("IdealDimensions len = %d, want 5", len(dims))
 	}
 	for _, d := range dims {
 		if d == domain.DimTitleFit {
@@ -30,28 +30,25 @@ func TestIsValidCategory(t *testing.T) {
 	if IsValidCategory(domain.DimTopic, "Workplace") {
 		t.Fatal("Workplace is not in the locked Topic list")
 	}
-	if !IsValidCategory(domain.DimStructure, "Setup–punchline") {
-		t.Fatal("Setup–punchline should be valid (en-dash)")
+	if !IsValidCategory(domain.DimTimeliness, "Current events") {
+		t.Fatal("Current events should be valid for Timeliness")
 	}
-	if !IsValidCategory(domain.DimHumorStyle, CatchAll) {
-		t.Fatal("None of the above should be valid for Humor Style")
+	if IsValidCategory(domain.DimComplexity, "Very simple") {
+		t.Fatal("Very simple was dropped from Complexity")
+	}
+	if IsValidCategory(domain.DimWordplay, "Light") {
+		t.Fatal("Light was dropped from Wordplay")
 	}
 }
 
 func TestValidateIdealProfile(t *testing.T) {
 	t.Parallel()
 	good := domain.IdealProfile{
-		domain.DimLength:      LengthMedium,
-		domain.DimTopic:       "Work",
-		domain.DimHumorStyle:  "Observational",
-		domain.DimComplexity:  "Moderate",
-		domain.DimEdginess:    "Clean",
-		domain.DimStructure:   "Setup–punchline",
-		domain.DimWordplay:    "Light",
-		domain.DimFreshness:   "Timeless",
-		domain.DimSetupPayoff: "Balanced",
-		domain.DimClarity:     "Crystal clear",
-		domain.DimEnergy:      "Conversational",
+		domain.DimLength:     LengthMedium,
+		domain.DimTopic:      "Work",
+		domain.DimComplexity: "Moderate",
+		domain.DimWordplay:   "Medium",
+		domain.DimTimeliness: "Timeless",
 	}
 	if err := ValidateIdealProfile(good); err != nil {
 		t.Fatalf("valid profile rejected: %v", err)
@@ -71,20 +68,20 @@ func TestValidateIdealProfile(t *testing.T) {
 		t.Fatal("expected error when Title Fit is included")
 	}
 
-	catchAll := domain.IdealProfile{}
+	dropped := domain.IdealProfile{}
 	for k, v := range good {
-		catchAll[k] = v
+		dropped[k] = v
 	}
-	catchAll[domain.DimHumorStyle] = CatchAll
-	if err := ValidateIdealProfile(catchAll); err == nil {
-		t.Fatal("expected error for catch-all ideal")
+	dropped[domain.Dimension("HUMOR_STYLE")] = "Pun"
+	if err := ValidateIdealProfile(dropped); err == nil {
+		t.Fatal("expected error for a dimension the rubric no longer has")
 	}
 }
 
 func TestAllDimensionsHaveSpecs(t *testing.T) {
 	t.Parallel()
-	if len(AllDimensions) != 12 {
-		t.Fatalf("AllDimensions len = %d, want 12", len(AllDimensions))
+	if len(AllDimensions) != 6 {
+		t.Fatalf("AllDimensions len = %d, want 6", len(AllDimensions))
 	}
 	for _, d := range AllDimensions {
 		spec, ok := Specs[d]

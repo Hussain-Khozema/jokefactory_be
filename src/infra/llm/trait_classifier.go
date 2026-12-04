@@ -49,8 +49,8 @@ type TraitClassifier struct {
 }
 
 // NewTraitClassifier parses the embedded corpus. It fails on a corpus that is
-// not version 1, or whose jokes repeat a text, miss one of the 11 matched
-// criteria, use a category scoring does not know (or the catch-all), or have a
+// not version 1, or whose jokes repeat a text, miss one of the matched
+// criteria, use a category scoring does not know, or have a
 // LENGTH their text does not have.
 func NewTraitClassifier() (*TraitClassifier, error) {
 	return newTraitClassifier(traitCorpusJSON)
@@ -75,7 +75,7 @@ func newTraitClassifier(raw []byte) (*TraitClassifier, error) {
 		}
 		for _, dim := range scoring.IdealDimensions() {
 			cat := j.Traits[dim]
-			if !scoring.IsValidCategory(dim, cat) || scoring.IsCatchAll(cat) {
+			if !scoring.IsValidCategory(dim, cat) {
 				return nil, fmt.Errorf("trait corpus joke %s: %s %q is not one of its categories", j.ID, dim, cat)
 			}
 		}

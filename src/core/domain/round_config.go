@@ -32,7 +32,19 @@ type RoundConfig struct {
 
 	// CustomersPerTeam > 0 makes a LEAN round's customer_count, at start,
 	// CustomersPerTeam × the teams staffed then; 0 keeps CustomerCount.
+	// Ignored when CustomersPerMinutePerTeam > 0.
 	CustomersPerTeam int
+
+	// CustomersPerMinutePerTeam > 0 switches a LEAN round to steady
+	// arrivals: this many customers per staffed team arrive every minute
+	// until the round ends (see AICustomerService.ServeArrivals).
+	CustomersPerMinutePerTeam float64
+	// MarketTeams is the staffed-team count steady arrivals are sized for.
+	// StartRound sets it; it is not an instructor setting.
+	MarketTeams int
+
+	// StartingBalance is each team's cash at the start of the round.
+	StartingBalance float64
 }
 
 // IdealProfile maps each selectable dimension to its ideal category.
@@ -69,7 +81,9 @@ func DefaultRoundConfig() RoundConfig {
 		StorageFeePerJokeMinute: DefaultStorageFeePerJokeMinute,
 		HostingFeePerJokeMinute: DefaultHostingFeePerJokeMinute,
 
-		CustomersPerTeam: DefaultCustomersPerTeam,
+		CustomersPerTeam:          DefaultCustomersPerTeam,
+		CustomersPerMinutePerTeam: DefaultCustomersPerMinutePerTeam,
+		StartingBalance:           DefaultStartingBalance,
 	}
 }
 
@@ -104,6 +118,9 @@ func ConfigFromRound(r *Round) RoundConfig {
 		StorageFeePerJokeMinute: r.StorageFeePerJokeMinute,
 		HostingFeePerJokeMinute: r.HostingFeePerJokeMinute,
 
-		CustomersPerTeam: r.CustomersPerTeam,
+		CustomersPerTeam:          r.CustomersPerTeam,
+		CustomersPerMinutePerTeam: r.CustomersPerMinutePerTeam,
+		MarketTeams:               r.MarketTeams,
+		StartingBalance:           r.StartingBalance,
 	}
 }

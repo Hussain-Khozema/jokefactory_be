@@ -12,23 +12,17 @@ import (
 // PilotIdeal is the ideal profile HashClassifier is aligned to. It equals the
 // frontend's DEFAULT_IDEAL_PROFILE, which the pilot sends as the round's ideal.
 var PilotIdeal = domain.IdealProfile{
-	domain.DimLength:      scoring.LengthMedium,
-	domain.DimTopic:       "Work",
-	domain.DimHumorStyle:  "Observational",
-	domain.DimComplexity:  "Moderate",
-	domain.DimEdginess:    "Clean",
-	domain.DimStructure:   "Setup–punchline",
-	domain.DimWordplay:    "Light",
-	domain.DimFreshness:   "Timeless",
-	domain.DimSetupPayoff: "Balanced",
-	domain.DimClarity:     "Crystal clear",
-	domain.DimEnergy:      "Conversational",
+	domain.DimLength:     scoring.LengthMedium,
+	domain.DimTopic:      "Work",
+	domain.DimComplexity: "Moderate",
+	domain.DimWordplay:   "Medium",
+	domain.DimTimeliness: "Timeless",
 }
 
 // The hidden quality of a joke is drawn uniformly from [hashQualityMin,
-// hashQualityMax]. Tuned so that over the frontend's 60-joke corpus the fit
-// spreads from ~2 to ~10.5 and about 40% of jokes clear the AI customers' buy bar
-// (~7); see TestHashClassifierSpreadsCorpusFit.
+// hashQualityMax]. Over the frontend's 60-joke corpus the fit spreads from ~1
+// to 6 of 6 and about half the jokes clear the AI customers' default buy bar
+// of 4; see TestHashClassifierSpreadsCorpusFit.
 const (
 	hashQualityMin = 0.05
 	hashQualityMax = 0.70
@@ -43,7 +37,7 @@ const titleFitGood = "Perfect"
 // about humour. Each joke gets a hidden "quality" q derived from a hash of its
 // text; for every LLM dimension, a second hash of text|dimension decides with
 // probability q whether the joke lands on PilotIdeal's category (Perfect for
-// Title Fit) or on some other hashed, non-catch-all category. The same text
+// Title Fit) or on some other hashed category. The same text
 // always gets the same categories.
 //
 // Because the "good" outcome is PilotIdeal, fit is only meaningful when the
@@ -79,7 +73,7 @@ func hashedCategory(text string, dim domain.Dimension, q float64) string {
 	}
 	var options []string
 	for _, c := range scoring.Specs[dim].Categories {
-		if !scoring.IsCatchAll(c) && c != good {
+		if c != good {
 			options = append(options, c)
 		}
 	}

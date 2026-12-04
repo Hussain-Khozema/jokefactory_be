@@ -72,7 +72,7 @@ const (
 	ClassificationFailed ClassificationStatus = "FAILED"
 )
 
-// Dimension identifies one of the 12 judging dimensions.
+// Dimension identifies one of the six judging dimensions.
 type Dimension string
 
 const (
@@ -80,24 +80,12 @@ const (
 	DimLength Dimension = "LENGTH"
 	// DimTopic is the joke's subject matter.
 	DimTopic Dimension = "TOPIC"
-	// DimHumorStyle is the primary humor technique.
-	DimHumorStyle Dimension = "HUMOR_STYLE"
 	// DimComplexity is how much thought the joke requires.
 	DimComplexity Dimension = "COMPLEXITY"
-	// DimEdginess is how clean vs edgy the joke is.
-	DimEdginess Dimension = "EDGINESS"
-	// DimStructure is the joke's structural form.
-	DimStructure Dimension = "STRUCTURE"
 	// DimWordplay is how much wordplay the joke uses.
 	DimWordplay Dimension = "WORDPLAY"
-	// DimFreshness is how topical vs timeless the joke is.
-	DimFreshness Dimension = "FRESHNESS"
-	// DimSetupPayoff is the setup-to-punchline pacing.
-	DimSetupPayoff Dimension = "SETUP_PAYOFF"
-	// DimClarity is how clear vs ambiguous the joke is.
-	DimClarity Dimension = "CLARITY"
-	// DimEnergy is the delivery energy level.
-	DimEnergy Dimension = "ENERGY"
+	// DimTimeliness is how tied the joke is to current events.
+	DimTimeliness Dimension = "TIMELINESS"
 	// DimTitleFit is how well the title matches the joke (intrinsic, graded).
 	DimTitleFit Dimension = "TITLE_FIT"
 )
