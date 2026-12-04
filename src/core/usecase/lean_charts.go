@@ -140,15 +140,15 @@ func BuildLeanCharts(round *domain.Round, rows *ports.LeanChartRows) LeanCharts 
 		// until the round is long enough to need a wider step.
 		window = steadySamplingWindowSeconds
 	}
-	step, count := LeanChartSampling(window, 0)
+	// Before Start there is a step but nothing to sample yet.
+	step, _ := LeanChartSampling(window, 0)
+	count := 0
 	var sec func(time.Time) float64
 	if round.StartedAt != nil {
 		start := round.StartedAt.UTC()
 		out.StartedAt = &start
 		sec = func(at time.Time) float64 { return at.Sub(start).Seconds() }
 		step, count = LeanChartSampling(window, sec(rows.ClockEnd))
-	} else {
-		count = 0
 	}
 	out.SampleSeconds = step
 

@@ -81,7 +81,7 @@ func TestHashClassifierSpreadsCorpusFit(t *testing.T) {
 
 	profile := scoring.IdealProfile(PilotIdeal)
 	hist := make([]int, 7)
-	atLeast4, max, min := 0, 0.0, 6.0
+	atLeast4, hi, lo := 0, 0.0, 6.0
 	for i, r := range out {
 		cls := scoring.Classification{domain.DimLength: scoring.ClassifyLength(in[i].Text)}
 		for dim, cat := range r.Categories {
@@ -92,22 +92,22 @@ func TestHashClassifierSpreadsCorpusFit(t *testing.T) {
 		if fit >= 4 {
 			atLeast4++
 		}
-		max = math.Max(max, fit)
-		min = math.Min(min, fit)
+		hi = math.Max(hi, fit)
+		lo = math.Min(lo, fit)
 	}
 	share := float64(atLeast4) / float64(len(out))
 	for b, n := range hist {
 		t.Logf("fit [%2d,%2d): %d", b, b+1, n)
 	}
-	t.Logf("share >= 4: %d/%d = %.2f; min %.2f; max %.2f", atLeast4, len(out), share, min, max)
+	t.Logf("share >= 4: %d/%d = %.2f; min %.2f; max %.2f", atLeast4, len(out), share, lo, hi)
 
 	if share < 0.25 || share > 0.60 {
 		t.Errorf("share of jokes with fit >= 4 is %.2f, want 0.25..0.60", share)
 	}
-	if max < 5.5 {
-		t.Errorf("no joke reaches fit 5.5 (max %.2f)", max)
+	if hi < 5.5 {
+		t.Errorf("no joke reaches fit 5.5 (max %.2f)", hi)
 	}
-	if min > 2.5 {
-		t.Errorf("no joke at or below fit 2.5 (min %.2f)", min)
+	if lo > 2.5 {
+		t.Errorf("no joke at or below fit 2.5 (min %.2f)", lo)
 	}
 }

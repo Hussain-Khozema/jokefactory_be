@@ -10,14 +10,20 @@ var legacyDimensions = map[domain.Dimension]bool{
 	"SETUP_PAYOFF": true, "CLARITY": true, "ENERGY": true,
 }
 
+// The new categories that old ones map onto.
+const (
+	wordplayMedium    = "Medium"
+	timelinessCurrent = "Current events"
+)
+
 // legacyCategories maps a kept dimension's old categories onto its new scale
 // (the same mapping migration 0007 applied to stored profiles).
 var legacyCategories = map[domain.Dimension]map[string]string{
 	domain.DimComplexity: {"Very simple": "Simple"},
-	domain.DimWordplay:   {"Light": "Medium", "Moderate": "Medium"},
+	domain.DimWordplay:   {"Light": wordplayMedium, "Moderate": wordplayMedium},
 	domain.DimTimeliness: {
-		"Slightly current": "Moderate", "Current": "Current events",
-		"Very topical": "Current events", "Time-sensitive": "Current events",
+		"Slightly current": "Moderate", "Current": timelinessCurrent,
+		"Very topical": timelinessCurrent, "Time-sensitive": timelinessCurrent,
 	},
 }
 

@@ -14,13 +14,16 @@ import (
 	"jokefactory/src/core/usecase/testutil"
 )
 
-// steadyRound is leanRound on steady arrivals: rate customers per team per
-// minute, sized for teams teams.
-func steadyRound(t *testing.T, st *testutil.Store, rate float64, teams int) *domain.Round {
+// steadyRate is the default steady arrival rate: customers per team per minute.
+const steadyRate = 2
+
+// steadyRound is leanRound on steady arrivals at steadyRate, sized for teams
+// teams.
+func steadyRound(t *testing.T, st *testutil.Store, teams int) *domain.Round {
 	t.Helper()
 	round, _, _ := leanRound(t, st)
 	cfg := domain.ConfigFromRound(round)
-	cfg.CustomersPerMinutePerTeam = rate
+	cfg.CustomersPerMinutePerTeam = steadyRate
 	cfg.MarketTeams = teams
 	stored, err := st.UpdateRoundConfig(context.Background(), round.ID, &cfg)
 	if err != nil {
@@ -31,7 +34,7 @@ func steadyRound(t *testing.T, st *testutil.Store, rate float64, teams int) *dom
 
 func TestSteadyArrivalsStartWithNoCustomers(t *testing.T) {
 	st := testutil.NewStore()
-	round := steadyRound(t, st, 2, 3)
+	round := steadyRound(t, st, 3)
 	svc := NewAICustomerService(st, rand.New(rand.NewSource(1)), slog.Default())
 	if err := svc.GenerateCustomers(context.Background(), round); err != nil {
 		t.Fatal(err)
@@ -45,7 +48,7 @@ func TestSteadyArrivalsStartWithNoCustomers(t *testing.T) {
 // after 95 seconds 9 have arrived, each once, at 10 s, 20 s, … 90 s.
 func TestSteadyArrivalsArriveAtTheRateAndOnlyOnce(t *testing.T) {
 	st := testutil.NewStore()
-	round := steadyRound(t, st, 2, 3)
+	round := steadyRound(t, st, 3)
 	svc := NewAICustomerService(st, rand.New(rand.NewSource(1)), slog.Default())
 	ctx := context.Background()
 
@@ -88,7 +91,7 @@ func TestSteadyArrivalsArriveAtTheRateAndOnlyOnce(t *testing.T) {
 // Customers keep arriving for as long as the round runs: there is no window.
 func TestSteadyArrivalsHaveNoEnd(t *testing.T) {
 	st := testutil.NewStore()
-	round := steadyRound(t, st, 2, 1)
+	round := steadyRound(t, st, 1)
 	svc := NewAICustomerService(st, rand.New(rand.NewSource(1)), slog.Default())
 	if err := svc.ServeArrivals(context.Background(), round.ID, round.StartedAt.Add(3*time.Hour)); err != nil {
 		t.Fatal(err)
@@ -101,7 +104,7 @@ func TestSteadyArrivalsHaveNoEnd(t *testing.T) {
 // Concurrent polls compute the same arrivals; the store keeps one of each.
 func TestSteadyArrivalsUnderConcurrentPolls(t *testing.T) {
 	st := testutil.NewStore()
-	round := steadyRound(t, st, 2, 2)
+	round := steadyRound(t, st, 2)
 	svc := NewAICustomerService(st, rand.New(rand.NewSource(1)), slog.Default())
 	at := round.StartedAt.Add(time.Minute)
 	locked := &lockedStore{Store: st}
@@ -122,7 +125,7 @@ func TestSteadyArrivalsUnderConcurrentPolls(t *testing.T) {
 
 func TestSteadyArrivalsNeverRunInClassic(t *testing.T) {
 	st := testutil.NewStore()
-	round := steadyRound(t, st, 2, 1)
+	round := steadyRound(t, st, 1)
 	cfg := domain.ConfigFromRound(round)
 	cfg.MarketMode = domain.MarketClassic
 	if _, err := st.UpdateRoundConfig(context.Background(), round.ID, &cfg); err != nil {
