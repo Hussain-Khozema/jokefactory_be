@@ -104,7 +104,7 @@ func TestFeedbackService(t *testing.T) {
 	// ordered scale, so each ordinal dimension it shows carries a direction.
 	cats = map[domain.Dimension]string{
 		domain.DimLength: "Long", domain.DimTopic: "Food", domain.DimComplexity: "Expert",
-		domain.DimWordplay: "None", domain.DimTimeliness: "Current events", domain.DimTitleFit: "Weak",
+		domain.DimWordplay: "None", domain.DimTitleFit: "Weak",
 	}
 	newestID := publishAndFit("Newest", allFail, false)
 
@@ -147,7 +147,6 @@ func TestFeedbackService(t *testing.T) {
 	}
 	wantHint := map[string]string{
 		"LENGTH": usecase.HintLower, "COMPLEXITY": usecase.HintLower, "WORDPLAY": usecase.HintHigher,
-		"TIMELINESS": usecase.HintHigher,
 	}
 	if len(items[0].ImproveDimensions) == 0 {
 		t.Fatal("newest joke has no improve dimensions")

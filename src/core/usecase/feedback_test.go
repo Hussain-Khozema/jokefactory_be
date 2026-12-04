@@ -90,8 +90,8 @@ func TestSelectFeedbackDimensionsEmpty(t *testing.T) {
 }
 
 func TestFeedbackStartVariesByJokeAndWraps(t *testing.T) {
-	if FeedbackStart(0) != 0 || FeedbackStart(7) != 1 || FeedbackStart(12) != 0 || FeedbackStart(-1) != 5 {
-		t.Fatalf("starts = %d %d %d %d", FeedbackStart(0), FeedbackStart(7), FeedbackStart(12), FeedbackStart(-1))
+	if FeedbackStart(0) != 0 || FeedbackStart(7) != 2 || FeedbackStart(10) != 0 || FeedbackStart(-1) != 4 {
+		t.Fatalf("starts = %d %d %d %d", FeedbackStart(0), FeedbackStart(7), FeedbackStart(10), FeedbackStart(-1))
 	}
 }
 
@@ -111,13 +111,13 @@ func TestSelectFeedbackDimensionsFromShowsDifferentDimensionsPerJoke(t *testing.
 	if !reflect.DeepEqual(i0, []string{"TOPIC", "COMPLEXITY"}) || !reflect.DeepEqual(g0, []string{"LENGTH"}) {
 		t.Fatalf("start 0: good=%v improve=%v", g0, i0)
 	}
-	if !reflect.DeepEqual(i3, []string{"TIMELINESS", "TOPIC"}) || !reflect.DeepEqual(g3, []string{"WORDPLAY"}) {
+	if !reflect.DeepEqual(i3, []string{"TOPIC", "COMPLEXITY"}) || !reflect.DeepEqual(g3, []string{"WORDPLAY"}) {
 		t.Fatalf("start 3: good=%v improve=%v", g3, i3)
 	}
-	// Wrapping: start 5 begins at Title Fit and continues with Length.
-	g5, _ := SelectFeedbackDimensionsFrom(fits, 0.75, 5)
-	if !reflect.DeepEqual(g5, []string{"TITLE_FIT"}) {
-		t.Fatalf("start 5 good = %v", g5)
+	// Start 4 begins at Title Fit and wraps around to Length.
+	g4, _ := SelectFeedbackDimensionsFrom(fits, 0.75, 4)
+	if !reflect.DeepEqual(g4, []string{"TITLE_FIT"}) {
+		t.Fatalf("start 4 good = %v", g4)
 	}
 }
 
@@ -131,7 +131,6 @@ func TestDirectionHint(t *testing.T) {
 		{domain.DimLength, "Long", "Medium", HintHigher},
 		{domain.DimLength, "Medium", "Medium", ""},
 		{domain.DimComplexity, "Simple", "Moderate", HintLower},
-		{domain.DimTimeliness, "Timeless", "Current events", HintHigher},
 		{domain.DimWordplay, "None", "Medium", HintLower},
 		{domain.DimTopic, "Work", "Food", ""},
 		{domain.DimTitleFit, "", "Weak", ""},

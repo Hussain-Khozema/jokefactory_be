@@ -272,6 +272,8 @@ type FeedbackJokeRow struct {
 	DimFits   map[domain.Dimension]float64
 	// Categories is the joke's classified category per dimension (for hints).
 	Categories map[domain.Dimension]string
+	// JokeCount is how many jokes the text holds (1 until it is classified).
+	JokeCount int
 }
 
 type StatsRepository interface {
@@ -304,6 +306,9 @@ type JokeFitMaterialization struct {
 	Categories map[domain.Dimension]string
 	DimFits    map[domain.Dimension]float64
 	TrueFit    float64
+	// JokeCount is how many jokes the text holds; above 1, TrueFit is 0 and
+	// no customer buys it.
+	JokeCount int
 }
 
 type ClassificationRepository interface {

@@ -93,7 +93,8 @@ func (r *Repositories) ListCandidateJokes(ctx context.Context, jokeIDs []int64) 
 		JOIN batches b ON b.batch_id = j.batch_id
 		JOIN joke_fit jf ON jf.joke_id = j.joke_id
 		WHERE j.joke_id = ANY($1)
-		  AND j.publish_status = 'PUBLISHED'`, jokeIDs)
+		  AND j.publish_status = 'PUBLISHED'
+		  AND jf.joke_count = 1`, jokeIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -314,14 +315,16 @@ func (r *Repositories) ClaimDueCustomers(ctx context.Context, roundID int64, _ t
 }
 
 // ListPublishedCandidates returns the round's current shelf: every published,
-// classified joke with its team and true fit.
+// classified joke with its team and true fit, leaving out texts that hold
+// several jokes (never for sale).
 func (r *Repositories) ListPublishedCandidates(ctx context.Context, roundID int64) ([]ports.CandidateJoke, error) {
 	rows, err := r.pg.Pool.Query(ctx, `
 		SELECT j.joke_id, b.team_id, b.round_id, jf.true_fit, j.joke_text
 		FROM jokes j
 		JOIN batches b ON b.batch_id = j.batch_id
 		JOIN joke_fit jf ON jf.joke_id = j.joke_id
-		WHERE b.round_id = $1 AND j.publish_status = 'PUBLISHED'`, roundID)
+		WHERE b.round_id = $1 AND j.publish_status = 'PUBLISHED'
+		  AND jf.joke_count = 1`, roundID)
 	if err != nil {
 		return nil, err
 	}

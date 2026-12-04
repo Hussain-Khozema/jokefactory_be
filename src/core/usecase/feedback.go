@@ -35,6 +35,9 @@ type JokeFeedback struct {
 	GoodDimensions    []string
 	ImproveDimensions []string
 	ImproveHints      map[string]string
+	// JokeCount above 1 means Marketing released several jokes as one: no
+	// customer buys it, whatever its dimensions say.
+	JokeCount int
 }
 
 // FeedbackService builds curated Good/Improve dimension signals for a team.
@@ -96,6 +99,7 @@ func (s *FeedbackService) Get(ctx context.Context, roundID, teamID, userID int64
 			GoodDimensions:    good,
 			ImproveDimensions: improve,
 			ImproveHints:      hints,
+			JokeCount:         max(row.JokeCount, 1),
 		})
 	}
 	return out, nil

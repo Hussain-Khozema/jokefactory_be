@@ -18,7 +18,7 @@ func TestUpgradeLegacyIdealProfile(t *testing.T) {
 	}
 	want := domain.IdealProfile{
 		domain.DimLength: "Short", domain.DimTopic: "Work", domain.DimComplexity: "Simple",
-		domain.DimWordplay: "Medium", domain.DimTimeliness: "Current events",
+		domain.DimWordplay: "Medium",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %v; want %v", got, want)
@@ -33,11 +33,25 @@ func TestUpgradeLegacyIdealProfile(t *testing.T) {
 func TestUpgradeLegacyIdealProfileLeavesCurrentProfiles(t *testing.T) {
 	cur := domain.IdealProfile{
 		domain.DimLength: "Medium", domain.DimTopic: "Work", domain.DimComplexity: "Moderate",
-		domain.DimWordplay: "Medium", domain.DimTimeliness: "Timeless",
+		domain.DimWordplay: "Medium",
 	}
 	got, upgraded := UpgradeLegacyIdealProfile(cur)
 	if upgraded || len(got) != len(cur) {
 		t.Fatalf("current profile changed: %v (upgraded %v)", got, upgraded)
+	}
+	if err := ValidateIdealProfile(got); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpgradeLegacyIdealProfileDropsTimeliness(t *testing.T) {
+	six := domain.IdealProfile{
+		domain.DimLength: "Medium", domain.DimTopic: "Work", domain.DimComplexity: "Moderate",
+		domain.DimWordplay: "Medium", "TIMELINESS": "Timeless",
+	}
+	got, upgraded := UpgradeLegacyIdealProfile(six)
+	if !upgraded || len(got) != 4 {
+		t.Fatalf("six-dimension profile: got %v (upgraded %v); want Timeliness dropped", got, upgraded)
 	}
 	if err := ValidateIdealProfile(got); err != nil {
 		t.Fatal(err)

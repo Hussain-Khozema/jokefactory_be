@@ -92,7 +92,7 @@ func TestTraitClassifierFallsBackToHashForOtherText(t *testing.T) {
 }
 
 func TestTraitClassifierRefusesABadCorpus(t *testing.T) {
-	good := `{"id":"T1","title":"t","text":"one two three four five six seven","traits":{"LENGTH":"Short","TOPIC":"Work","COMPLEXITY":"Simple","WORDPLAY":"None","TIMELINESS":"Timeless"}}`
+	good := `{"id":"T1","title":"t","text":"one two three four five six seven","traits":{"LENGTH":"Short","TOPIC":"Work","COMPLEXITY":"Simple","WORDPLAY":"None"}}`
 	if _, err := newTraitClassifier([]byte(`{"version":1,"seed":"s","jokes":[` + good + `]}`)); err != nil {
 		t.Fatalf("a good one-joke corpus: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestTraitClassifierRefusesABadCorpus(t *testing.T) {
 		"dropped level": `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `"Simple"`, `"Very simple"`, 1) + `]}`,
 		"unknown topic": `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `"Work"`, `"Weather"`, 1) + `]}`,
 		"wrong length":  `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `"Short"`, `"Long"`, 1) + `]}`,
-		"missing trait": `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `,"TIMELINESS":"Timeless"`, ``, 1) + `]}`,
+		"missing trait": `{"version":1,"seed":"s","jokes":[` + strings.Replace(good, `,"WORDPLAY":"None"`, ``, 1) + `]}`,
 	} {
 		if _, err := newTraitClassifier([]byte(raw)); err == nil {
 			t.Errorf("%s: accepted; want an error", name)
@@ -133,11 +133,11 @@ func TestTraitCorpusFitAgainstThePilotIdeal(t *testing.T) {
 		for dim, cat := range r.Categories {
 			cls[dim] = cat
 		}
-		if scoring.TrueFit(cls, scoring.IdealProfile(PilotIdeal)) >= 4 {
+		if scoring.TrueFit(cls, scoring.IdealProfile(PilotIdeal)) >= domain.DefaultBuyThreshold {
 			over++
 		}
 	}
 	if share := float64(over) / float64(len(out)); share < 0.12 || share > 0.22 {
-		t.Fatalf("%d of %d jokes clear 4; want 12–22 %%", over, len(out))
+		t.Fatalf("%d of %d jokes clear the default bar; want 12–22 %%", over, len(out))
 	}
 }

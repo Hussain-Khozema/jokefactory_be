@@ -127,23 +127,59 @@ func validateBatchResponse(jokes []ports.JokeInput, parsed batchLLMResponse) ([]
 		}
 		cats := make(map[domain.Dimension]string, len(scoring.LLMDimensions()))
 		for _, dim := range scoring.LLMDimensions() {
-			key := jsonKey[dim]
-			raw, ok := row[key]
-			if !ok {
-				return nil, fmt.Errorf("LLM response missing %s for joke %d", key, j.JokeID)
+			var (
+				cat string
+				err error
+			)
+			if dim == domain.DimTopic {
+				cat, err = readTopics(row, j.JokeID)
+			} else {
+				cat, err = readCategory(row, dim, j.JokeID)
 			}
-			cat, ok := raw.(string)
-			if !ok || cat == "" {
-				return nil, fmt.Errorf("LLM response invalid %s for joke %d", key, j.JokeID)
-			}
-			if !scoring.IsValidCategory(dim, cat) {
-				return nil, fmt.Errorf("LLM returned invalid category %q for %s (joke %d)", cat, dim, j.JokeID)
+			if err != nil {
+				return nil, err
 			}
 			cats[dim] = cat
 		}
-		out = append(out, ports.JokeClassification{JokeID: j.JokeID, Categories: cats})
+		count, err := asInt64(row[jokeCountKey])
+		if err != nil || count < 1 {
+			return nil, fmt.Errorf("LLM response invalid %s for joke %d", jokeCountKey, j.JokeID)
+		}
+		out = append(out, ports.JokeClassification{JokeID: j.JokeID, Categories: cats, JokeCount: int(count)})
 	}
 	return out, nil
+}
+
+// readCategory reads one single-category dimension from a reply row.
+func readCategory(row map[string]any, dim domain.Dimension, jokeID int64) (string, error) {
+	key := jsonKey[dim]
+	cat, ok := row[key].(string)
+	if !ok || cat == "" {
+		return "", fmt.Errorf("LLM response missing or invalid %s for joke %d", key, jokeID)
+	}
+	if !scoring.IsValidCategory(dim, cat) {
+		return "", fmt.Errorf("LLM returned invalid category %q for %s (joke %d)", cat, dim, jokeID)
+	}
+	return cat, nil
+}
+
+// readTopics reads the topic list from a reply row and stores it as one Topic
+// category. Repeats are dropped and only the first scoring.MaxTopics kept, so
+// a model that lists three topics does not fail the whole batch.
+func readTopics(row map[string]any, jokeID int64) (string, error) {
+	raw, ok := row[topicsKey].([]any)
+	if !ok || len(raw) == 0 {
+		return "", fmt.Errorf("LLM response missing %s for joke %d", topicsKey, jokeID)
+	}
+	topics := make([]string, 0, len(raw))
+	for _, v := range raw {
+		t, ok := v.(string)
+		if !ok || !scoring.IsValidCategory(domain.DimTopic, t) {
+			return "", fmt.Errorf("LLM returned invalid topic %v (joke %d)", v, jokeID)
+		}
+		topics = append(topics, t)
+	}
+	return scoring.JoinTopics(topics), nil
 }
 
 func asInt64(v any) (int64, error) {

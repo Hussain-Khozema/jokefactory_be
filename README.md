@@ -37,7 +37,7 @@ src/
 1. Students join; instructor assigns JM + Marketing per team and configures the round (including hidden `ideal_profile`).
 2. Instructor starts the round. In the default Lean market, 2 AI customers per staffed team arrive every minute until the instructor ends the round; each shops once (personal buy threshold, $5 budget) and leaves.
 3. JM submits batches; Marketing claims, titles, publishes/discards.
-4. Published batches are classified asynchronously on six dimensions (Length in code; Topic, Complexity, Wordplay, Timeliness and Title Fit by the LLM).
+4. Published batches are classified asynchronously on five dimensions (Length in code; Topic, up to two per joke, Complexity, Wordplay and Title Fit by the LLM). The LLM also counts the jokes in each text: a text holding several jokes never sells.
 5. Fit is materialized; AI customers buy/swap against `true_fit`.
 6. Teams poll feedback (1 dimension done well, 2 to improve) and summary (balance = $20 starting balance + profit); instructor polls leaderboard stats.
 
@@ -227,6 +227,16 @@ The rubric goes to six dimensions (Length, Topic, Complexity, Wordplay, Timeline
 3. Press **Reset Game** before the next class: it gives Rounds 1 and 2 the new defaults and clears jokes classified on the old rubric.
 
 Rollback: the old image expects the `FRESHNESS` dimension and twelve-dimension profiles. Run `make migrate-down` three times (0009, 0008, 0007), redeploy both old images, then press **Reset Game** and set the ideal profiles again (the dropped dimensions cannot be recovered).
+
+### Deploying the five-dimension rubric (migration 0010)
+
+Timeliness is dropped (the model cannot know recent news), so a joke scores 0–5 and the default buy threshold is 3.5 of 5. The classifier may give a joke two topics (stored as `Animals|Work`; Topic fit is 1 when the ideal is either), and returns `joke_count`, how many separate jokes the text holds. Above 1, Marketing released several jokes as one: its `true_fit` is 0, it never reaches a customer's shelf, and the team's feedback carries `joke_count` so the screens can say why.
+
+1. Migrate first: `DB_DSN=<DSN> make migrate-up`, then `make migrate-status` and confirm 0010 is Applied. It adds `joke_fit.joke_count`, which the new backend reads and writes, removes Timeliness from stored ideal profiles and classifications, and moves rounds not yet ended from a threshold of 4 to 3.5 (and caps any above 5).
+2. Deploy the backend, then the frontend straight after: an old frontend sends a five-key ideal profile (accepted, Timeliness ignored) but can send a threshold above 5, which the new backend refuses.
+3. Press **Reset Game** before the next class.
+
+Rollback: `make migrate-down` once (0010) and redeploy the previous images. Timeliness ideals are not restored; set the ideal profiles again.
 
 ## Make targets
 

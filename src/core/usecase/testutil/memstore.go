@@ -753,7 +753,8 @@ func (st *Store) PersistJokeFits(_ context.Context, fits []ports.JokeFitMaterial
 		st.DimValues[fit.JokeID] = cats
 		st.DimFits[fit.JokeID] = scores
 		st.JokeFits[fit.JokeID] = &domain.JokeFit{
-			JokeID: fit.JokeID, RoundID: fit.RoundID, TrueFit: fit.TrueFit, ComputedAt: now,
+			JokeID: fit.JokeID, RoundID: fit.RoundID, TrueFit: fit.TrueFit,
+			JokeCount: max(fit.JokeCount, 1), ComputedAt: now,
 		}
 	}
 	return nil
@@ -912,7 +913,7 @@ func (st *Store) ListCandidateJokes(_ context.Context, jokeIDs []int64) ([]ports
 				continue
 			}
 			fit, ok := st.JokeFits[j.ID]
-			if !ok {
+			if !ok || fit.JokeCount > 1 {
 				continue
 			}
 			out = append(out, ports.CandidateJoke{
@@ -1090,7 +1091,7 @@ func (st *Store) ListPublishedCandidates(_ context.Context, roundID int64) ([]po
 				continue
 			}
 			fit, ok := st.JokeFits[j.ID]
-			if !ok {
+			if !ok || fit.JokeCount > 1 {
 				continue
 			}
 			out = append(out, ports.CandidateJoke{
@@ -1288,12 +1289,17 @@ func (st *Store) ListTeamFeedbackJokes(_ context.Context, roundID, teamID int64,
 		for k, v := range st.DimValues[c.joke.ID] {
 			cats[k] = v
 		}
+		count := 1
+		if f, ok := st.JokeFits[c.joke.ID]; ok {
+			count = max(f.JokeCount, 1)
+		}
 		out = append(out, ports.FeedbackJokeRow{
 			JokeID:     c.joke.ID,
 			JokeTitle:  title,
 			WasBought:  bought[c.joke.ID],
 			DimFits:    fits,
 			Categories: cats,
+			JokeCount:  count,
 		})
 	}
 	return out, nil

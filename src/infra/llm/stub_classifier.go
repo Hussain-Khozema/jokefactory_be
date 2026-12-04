@@ -12,10 +12,12 @@ import (
 
 // StubClassifier returns deterministic categories for local/dev/tests.
 // When Fixed is set for a joke ID, those categories are used; otherwise every
-// LLM dimension is filled with the first category from Specs.
+// LLM dimension is filled with the first category from Specs. JokeCounts sets
+// a joke's joke_count; any other joke is one joke.
 type StubClassifier struct {
-	Fixed map[int64]map[domain.Dimension]string
-	Err   error
+	Fixed      map[int64]map[domain.Dimension]string
+	JokeCounts map[int64]int
+	Err        error
 }
 
 // Classify implements ports.Classifier.
@@ -35,7 +37,7 @@ func (s StubClassifier) Classify(_ context.Context, jokes []ports.JokeInput) ([]
 				cats[dim] = defaultCategory(dim)
 			}
 		}
-		out = append(out, ports.JokeClassification{JokeID: j.JokeID, Categories: cats})
+		out = append(out, ports.JokeClassification{JokeID: j.JokeID, Categories: cats, JokeCount: max(s.JokeCounts[j.JokeID], 1)})
 	}
 	return out, nil
 }

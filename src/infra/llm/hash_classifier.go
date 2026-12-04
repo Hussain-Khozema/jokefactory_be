@@ -3,6 +3,8 @@ package llm
 import (
 	"context"
 	"hash/fnv"
+	"regexp"
+	"strconv"
 
 	"jokefactory/src/core/domain"
 	"jokefactory/src/core/domain/scoring"
@@ -16,13 +18,12 @@ var PilotIdeal = domain.IdealProfile{
 	domain.DimTopic:      "Work",
 	domain.DimComplexity: "Moderate",
 	domain.DimWordplay:   "Medium",
-	domain.DimTimeliness: "Timeless",
 }
 
 // The hidden quality of a joke is drawn uniformly from [hashQualityMin,
 // hashQualityMax]. Over the frontend's 60-joke corpus the fit spreads from ~1
-// to 6 of 6 and about half the jokes clear the AI customers' default buy bar
-// of 4; see TestHashClassifierSpreadsCorpusFit.
+// to 5 of 5 and about half the jokes clear the AI customers' default buy bar
+// of 3.5; see TestHashClassifierSpreadsCorpusFit.
 const (
 	hashQualityMin = 0.05
 	hashQualityMax = 0.70
@@ -56,9 +57,29 @@ func (HashClassifier) Classify(_ context.Context, jokes []ports.JokeInput) ([]po
 		for _, dim := range scoring.LLMDimensions() {
 			cats[dim] = hashedCategory(j.Text, dim, q)
 		}
-		out = append(out, ports.JokeClassification{JokeID: j.JokeID, Categories: cats})
+		out = append(out, ports.JokeClassification{JokeID: j.JokeID, Categories: cats, JokeCount: countJokes(j.Text)})
 	}
 	return out, nil
+}
+
+// numberedLine matches a line that starts with a list number: "1." or "2)".
+var numberedLine = regexp.MustCompile(`(?m)^[ \t]*(\d{1,2})[.)][ \t]+`)
+
+// countJokes is the offline classifiers' stand-in for the LLM's joke_count:
+// a text whose lines are numbered 1, 2, 3 ... in order holds that many jokes;
+// anything else is one joke. It matches how the frontend's splitter reads a
+// numbered list, the usual shape of a batch Marketing did not cut.
+func countJokes(text string) int {
+	marks := numberedLine.FindAllStringSubmatch(text, -1)
+	if len(marks) < 2 {
+		return 1
+	}
+	for i, m := range marks {
+		if n, err := strconv.Atoi(m[1]); err != nil || n != i+1 {
+			return 1
+		}
+	}
+	return len(marks)
 }
 
 // hashQuality maps text to a quality in [hashQualityMin, hashQualityMax).
