@@ -37,9 +37,6 @@ func TestHashClassifierIsDeterministicAndVaried(t *testing.T) {
 			if !scoring.IsValidCategory(dim, cat) {
 				t.Fatalf("invalid category %q for %s", cat, dim)
 			}
-			if scoring.IsCatchAll(cat) {
-				t.Fatalf("catch-all chosen for %s", dim)
-			}
 		}
 	}
 	differ := 0
@@ -83,8 +80,8 @@ func TestHashClassifierSpreadsCorpusFit(t *testing.T) {
 	}
 
 	profile := scoring.IdealProfile(PilotIdeal)
-	hist := make([]int, 13)
-	atLeast7, max, min := 0, 0.0, 12.0
+	hist := make([]int, 7)
+	atLeast4, max, min := 0, 0.0, 6.0
 	for i, r := range out {
 		cls := scoring.Classification{domain.DimLength: scoring.ClassifyLength(in[i].Text)}
 		for dim, cat := range r.Categories {
@@ -92,25 +89,25 @@ func TestHashClassifierSpreadsCorpusFit(t *testing.T) {
 		}
 		fit := scoring.TrueFit(cls, profile)
 		hist[int(math.Floor(fit))]++
-		if fit >= 7 {
-			atLeast7++
+		if fit >= 4 {
+			atLeast4++
 		}
 		max = math.Max(max, fit)
 		min = math.Min(min, fit)
 	}
-	share := float64(atLeast7) / float64(len(out))
+	share := float64(atLeast4) / float64(len(out))
 	for b, n := range hist {
 		t.Logf("fit [%2d,%2d): %d", b, b+1, n)
 	}
-	t.Logf("share >= 7: %d/%d = %.2f; min %.2f; max %.2f", atLeast7, len(out), share, min, max)
+	t.Logf("share >= 4: %d/%d = %.2f; min %.2f; max %.2f", atLeast4, len(out), share, min, max)
 
 	if share < 0.25 || share > 0.60 {
-		t.Errorf("share of jokes with fit >= 7 is %.2f, want 0.25..0.60", share)
+		t.Errorf("share of jokes with fit >= 4 is %.2f, want 0.25..0.60", share)
 	}
-	if max < 9 {
-		t.Errorf("no joke reaches fit 9 (max %.2f)", max)
+	if max < 5.5 {
+		t.Errorf("no joke reaches fit 5.5 (max %.2f)", max)
 	}
-	if min > 5 {
-		t.Errorf("no joke at or below fit 5 (min %.2f)", min)
+	if min > 2.5 {
+		t.Errorf("no joke at or below fit 2.5 (min %.2f)", min)
 	}
 }

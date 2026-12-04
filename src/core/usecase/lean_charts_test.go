@@ -180,6 +180,37 @@ func TestBuildLeanChartsFirstSalePerBatch(t *testing.T) {
 	}
 }
 
+// Each batch says when Marketing decided on it and how many jokes it
+// discarded: the data of the "jokes discarded by Marketing" chart.
+func TestBuildLeanChartsBatchDiscards(t *testing.T) {
+	rows := &ports.LeanChartRows{
+		ClockEnd: lcAt(300),
+		Teams:    []ports.LeanChartTeamRow{{TeamID: 1, TeamName: "Team 1", BatchesSubmitted: 2}},
+		Batches: []ports.LeanChartBatchRow{
+			{BatchID: 1, TeamID: 1, SubmittedAt: lcAt(30), ProcessedAt: lcAtPtr(90), JokeRows: 5, Published: 2, Discarded: 3},
+			{BatchID: 2, TeamID: 1, SubmittedAt: lcAt(200), JokeRows: 5},
+		},
+	}
+	bs := BuildLeanCharts(lcRound(), rows).Teams[0].Batches
+	if bs[0].ProcessedS == nil || *bs[0].ProcessedS != 90 || bs[0].Discarded != 3 || bs[0].Published != 2 {
+		t.Fatalf("batch 1 %+v; want processed at 90 s with 3 discarded", bs[0])
+	}
+	if bs[1].ProcessedS != nil || bs[1].Discarded != 0 {
+		t.Fatalf("batch 2 %+v; want not processed yet", bs[1])
+	}
+}
+
+// A steady-arrival round has no arrival window: it samples once a minute.
+func TestBuildLeanChartsSteadyArrivalsSampleEachMinute(t *testing.T) {
+	round := lcRound()
+	round.ArrivalWindowSeconds = 60 // ignored on steady arrivals
+	round.CustomersPerMinutePerTeam = 2
+	charts := BuildLeanCharts(round, &ports.LeanChartRows{ClockEnd: lcAt(600)})
+	if charts.SampleSeconds != 60 || len(charts.ClassAverage.Idle) != 11 {
+		t.Fatalf("step %d, %d samples; want 60 and 11", charts.SampleSeconds, len(charts.ClassAverage.Idle))
+	}
+}
+
 // Review focus 3.
 func TestBuildLeanChartsClassAverageIncludesTeamsWithNoBatches(t *testing.T) {
 	rows := &ports.LeanChartRows{

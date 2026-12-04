@@ -852,6 +852,41 @@ func (st *Store) ReplaceAICustomers(_ context.Context, roundID int64, customers 
 	return nil
 }
 
+// LastArrivalSeq returns the highest ArrivalSeq among the round's customers.
+func (st *Store) LastArrivalSeq(_ context.Context, roundID int64) (int, error) {
+	last := 0
+	for _, c := range st.AICustomers {
+		if c.RoundID == roundID && c.ArrivalSeq != nil && *c.ArrivalSeq > last {
+			last = *c.ArrivalSeq
+		}
+	}
+	return last, nil
+}
+
+// InsertArrivals mirrors the postgres ON CONFLICT DO NOTHING insert.
+func (st *Store) InsertArrivals(_ context.Context, roundID int64, customers []domain.AICustomer) error {
+	taken := map[int]bool{}
+	for _, c := range st.AICustomers {
+		if c.RoundID == roundID && c.ArrivalSeq != nil {
+			taken[*c.ArrivalSeq] = true
+		}
+	}
+	now := time.Now().UTC()
+	for _, c := range customers {
+		if c.ArrivalSeq == nil || taken[*c.ArrivalSeq] {
+			continue
+		}
+		taken[*c.ArrivalSeq] = true
+		cp := c
+		cp.ID = st.NextAICust
+		st.NextAICust++
+		cp.RoundID = roundID
+		cp.CreatedAt = now
+		st.AICustomers[cp.ID] = &cp
+	}
+	return nil
+}
+
 func (st *Store) ListAICustomers(_ context.Context, roundID int64) ([]domain.AICustomer, error) {
 	var out []domain.AICustomer
 	for _, c := range st.AICustomers {
@@ -1288,6 +1323,9 @@ func applyConfig(r *domain.Round, cfg *domain.RoundConfig) {
 	r.StorageFeePerJokeMinute = cfg.StorageFeePerJokeMinute
 	r.HostingFeePerJokeMinute = cfg.HostingFeePerJokeMinute
 	r.CustomersPerTeam = cfg.CustomersPerTeam
+	r.CustomersPerMinutePerTeam = cfg.CustomersPerMinutePerTeam
+	r.MarketTeams = cfg.MarketTeams
+	r.StartingBalance = cfg.StartingBalance
 }
 
 func cloneUser(u *domain.User) *domain.User {

@@ -15,6 +15,17 @@ import (
 	"jokefactory/src/core/usecase/testutil"
 )
 
+// windowConfig is the default config on the arrival-window rule this file
+// tests: customers are all generated at start, customers_per_team each.
+func windowConfig() domain.RoundConfig {
+	cfg := domain.DefaultRoundConfig()
+	cfg.CustomersPerMinutePerTeam = 0
+	cfg.CustomersPerTeam = windowCustomersPerTeam
+	return cfg
+}
+
+const windowCustomersPerTeam = 18
+
 // startWithTeams configures round 1 with cfg, assigns `teams` teams (two
 // participants each, so every team has a JM and a Marketing) and starts it.
 // It returns the started round and the number of AI customers generated.
@@ -54,7 +65,7 @@ func startWithTeams(t *testing.T, cfg domain.RoundConfig, teams int) (*domain.Ro
 	return round, len(customers), st
 }
 
-// Spec §3: a LEAN round with customers_per_team > 0 gets customers_per_team ×
+// Spec §3: a window-mode LEAN round with customers_per_team > 0 gets customers_per_team ×
 // T customers, T being the teams with a JM or Marketing assigned at start,
 // and the round's customer_count says so (returned and stored).
 func TestStartRoundLeanCustomersPerTeam(t *testing.T) {
@@ -71,7 +82,7 @@ func TestStartRoundLeanCustomersPerTeam(t *testing.T) {
 		{"classic keeps the fixed count", 18, 3, domain.MarketClassic, 40},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := domain.DefaultRoundConfig()
+			cfg := windowConfig()
 			cfg.MarketMode = tc.mode
 			cfg.CustomerCount = 40
 			cfg.CustomersPerTeam = tc.perTeam
@@ -102,7 +113,7 @@ func TestStartRoundCountsOnlyStaffedTeams(t *testing.T) {
 	ai := usecase.NewAICustomerService(st, rand.New(rand.NewSource(1)), log) //nolint:gosec
 	instructor := usecase.NewInstructorService(st, ai, log)
 	session := usecase.NewSessionService(st, log)
-	cfg := domain.DefaultRoundConfig()
+	cfg := windowConfig()
 	if _, err := st.InsertRoundConfig(ctx, 1, &cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -117,14 +128,14 @@ func TestStartRoundCountsOnlyStaffedTeams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if round.CustomerCount != 2*domain.DefaultCustomersPerTeam {
-		t.Fatalf("customer_count %d; want %d (two staffed teams)", round.CustomerCount, 2*domain.DefaultCustomersPerTeam)
+	if round.CustomerCount != 2*windowCustomersPerTeam {
+		t.Fatalf("customer_count %d; want %d (two staffed teams)", round.CustomerCount, 2*windowCustomersPerTeam)
 	}
 }
 
 func TestConfigValidatesCustomersPerTeam(t *testing.T) {
 	for _, v := range []int{-1, 1001} {
-		cfg := domain.DefaultRoundConfig()
+		cfg := windowConfig()
 		cfg.CustomersPerTeam = v
 		_, svc := newLeanConfigInstructor()
 		_, err := svc.Config(context.Background(), 1, &cfg, nil)
@@ -134,7 +145,7 @@ func TestConfigValidatesCustomersPerTeam(t *testing.T) {
 		}
 	}
 	for _, v := range []int{0, 1000} {
-		cfg := domain.DefaultRoundConfig()
+		cfg := windowConfig()
 		cfg.CustomersPerTeam = v
 		_, svc := newLeanConfigInstructor()
 		if _, err := svc.Config(context.Background(), 1, &cfg, nil); err != nil {
@@ -158,14 +169,14 @@ func TestConfigLocksCustomersPerTeamOnceStarted(t *testing.T) {
 	if !domain.IsConflict(err) || !errors.As(err, &de) || !strings.Contains(de.Message, "MARKET_MODE_LOCKED") {
 		t.Fatalf("want a MARKET_MODE_LOCKED conflict, got %v", err)
 	}
-	cfg.CustomersPerTeam = domain.DefaultCustomersPerTeam
+	cfg.CustomersPerTeam = rd.CustomersPerTeam
 	if _, err := svc.Config(ctx, 1, &cfg, nil); err != nil {
 		t.Fatalf("re-sending the stored customers_per_team: %v", err)
 	}
 }
 
 func TestMergeConfigCustomersPerTeam(t *testing.T) {
-	base := domain.DefaultRoundConfig()
+	base := windowConfig()
 	if got := usecase.MergeConfig(&base, &usecase.PartialRoundConfig{}); got.CustomersPerTeam != 18 {
 		t.Fatalf("nil overlay changed customers_per_team to %d", got.CustomersPerTeam)
 	}
@@ -190,7 +201,7 @@ func TestStartRoundSizingFailureLeavesRoundConfigured(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	failing := lobbyFailingStore{st}
 	instructor := usecase.NewInstructorService(failing, usecase.NewAICustomerService(failing, rand.New(rand.NewSource(1)), log), log) //nolint:gosec
-	cfg := domain.DefaultRoundConfig()
+	cfg := windowConfig()
 	if _, err := instructor.Config(ctx, 1, &cfg, testutil.ValidIdealProfile()); err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +225,7 @@ func TestStartRoundSizingFailureLeavesRoundConfigured(t *testing.T) {
 		t.Fatal(err)
 	}
 	if customers, _ := st.ListAICustomers(ctx, 1); round.Status != domain.RoundActive ||
-		round.CustomerCount != domain.DefaultCustomersPerTeam || len(customers) != domain.DefaultCustomersPerTeam {
+		round.CustomerCount != windowCustomersPerTeam || len(customers) != windowCustomersPerTeam {
 		t.Fatalf("restart: status %s, customer_count %d, %d customers; want ACTIVE, 18, 18",
 			round.Status, round.CustomerCount, len(customers))
 	}

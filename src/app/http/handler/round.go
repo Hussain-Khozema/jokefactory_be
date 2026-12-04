@@ -61,6 +61,7 @@ func (h *RoundHandler) TeamSummary(c *gin.Context) {
 		"rank":                summary.Rank,
 		"points":              summary.Points,
 		"profit":              summary.Profit,
+		"balance":             summary.Balance,
 		"total_sales":         summary.TotalSales,
 		"performance_label":   summary.Performance,
 		"unsold_jokes":        summary.UnsoldJokes,

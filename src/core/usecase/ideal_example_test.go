@@ -46,7 +46,7 @@ func (w *fakeWriter) WriteIdealJoke(context.Context, domain.IdealProfile) (ports
 }
 
 // fakeGrader matches the profile on every LLM dimension for "perfect", and
-// misses Topic and Edginess (two categorical points) for anything else.
+// misses Topic and Complexity (two points) for anything else.
 type fakeGrader struct{ profile domain.IdealProfile }
 
 func (g fakeGrader) Classify(_ context.Context, jokes []ports.JokeInput) ([]ports.JokeClassification, error) {
@@ -62,11 +62,21 @@ func (g fakeGrader) Classify(_ context.Context, jokes []ports.JokeInput) ([]port
 		}
 		if j.Text != "perfect" {
 			cats[domain.DimTopic] = scoring.Specs[domain.DimTopic].Categories[1]
-			cats[domain.DimEdginess] = scoring.Specs[domain.DimEdginess].Categories[2]
+			cats[domain.DimComplexity] = farCategory(domain.DimComplexity, g.profile[domain.DimComplexity])
 		}
 		out = append(out, ports.JokeClassification{JokeID: j.JokeID, Categories: cats})
 	}
 	return out, nil
+}
+
+// farCategory is a category of dim at least two steps from ideal, so it scores 0.
+func farCategory(dim domain.Dimension, ideal string) string {
+	cats := scoring.Specs[dim].Categories
+	i := scoring.CategoryIndex(dim, ideal)
+	if i < len(cats)/2 {
+		return cats[len(cats)-1]
+	}
+	return cats[0]
 }
 
 func startedRound(id int64) *domain.Round {
@@ -99,8 +109,8 @@ func TestIdealExample_WritesGradesAndKeepsTheBetterDraft(t *testing.T) {
 		t.Fatalf("right after Ensure: want WRITING, got %+v", got)
 	}
 	ex := waitReady(t, svc, r)
-	if ex.Status != usecase.IdealExampleReady || ex.Text != "perfect" || ex.TrueFit != 12 {
-		t.Fatalf("want the perfect draft at 12, got %+v", ex)
+	if ex.Status != usecase.IdealExampleReady || ex.Text != "perfect" || ex.TrueFit != 6 {
+		t.Fatalf("want the perfect draft at 6, got %+v", ex)
 	}
 	if w.calls != 2 {
 		t.Fatalf("want 2 drafts, got %d", w.calls)
@@ -115,7 +125,7 @@ func TestIdealExample_StopsAfterAGoodFirstDraft(t *testing.T) {
 	svc.Ensure(r, p)
 	waitReady(t, svc, r)
 	if w.calls != 1 {
-		t.Fatalf("a 12/12 first draft needs no second: %d calls", w.calls)
+		t.Fatalf("a 6/6 first draft needs no second: %d calls", w.calls)
 	}
 }
 

@@ -37,34 +37,57 @@ func NewStatsServiceWithArrivals(repo ports.Store, arrivals ArrivalServer, log *
 
 // GetRoundStats returns the instructor leaderboard payload for a round. A
 // LEAN round reads the Lean query (setup and carrying costs in profit, plus a
-// lean block); every other round reads the Classic query unchanged.
+// lean block); every other round reads the Classic query unchanged. Each
+// row's Balance is the round's starting balance plus its profit.
 func (s *StatsService) GetRoundStats(ctx context.Context, roundID int64) (*ports.RoundStats, error) {
 	s.serveArrivals(ctx, roundID)
-	if s.isLean(ctx, roundID) {
-		return s.repo.GetRoundStatsLean(ctx, roundID)
+	round := s.loadRound(ctx, roundID)
+	var stats *ports.RoundStats
+	var err error
+	if round.MarketMode.IsLean() {
+		stats, err = s.repo.GetRoundStatsLean(ctx, roundID)
+	} else {
+		stats, err = s.repo.GetRoundStatsV2(ctx, roundID)
 	}
-	return s.repo.GetRoundStatsV2(ctx, roundID)
+	if err != nil || stats == nil {
+		return stats, err
+	}
+	for i := range stats.Leaderboard {
+		stats.Leaderboard[i].Balance = round.StartingBalance + stats.Leaderboard[i].Profit
+	}
+	return stats, nil
 }
 
-// GetTeamSummary returns the team card for a round, Lean-costed for a LEAN round.
+// GetTeamSummary returns the team card for a round, Lean-costed for a LEAN
+// round, with Balance = starting balance + profit.
 func (s *StatsService) GetTeamSummary(ctx context.Context, roundID, teamID int64) (*ports.TeamSummary, error) {
 	s.serveArrivals(ctx, roundID)
-	if s.isLean(ctx, roundID) {
-		return s.repo.GetTeamSummaryLean(ctx, roundID, teamID)
+	round := s.loadRound(ctx, roundID)
+	var summary *ports.TeamSummary
+	var err error
+	if round.MarketMode.IsLean() {
+		summary, err = s.repo.GetTeamSummaryLean(ctx, roundID, teamID)
+	} else {
+		summary, err = s.repo.GetTeamSummary(ctx, roundID, teamID)
 	}
-	return s.repo.GetTeamSummary(ctx, roundID, teamID)
+	if err != nil || summary == nil {
+		return summary, err
+	}
+	summary.Balance = round.StartingBalance + summary.Profit
+	return summary, nil
 }
 
-// isLean reports whether the round is LEAN. A round that cannot be loaded is
-// treated as CLASSIC, so the Classic query keeps its existing behaviour (and
-// its existing errors) for unknown rounds.
-func (s *StatsService) isLean(ctx context.Context, roundID int64) bool {
+// loadRound loads the round for a stats read. A round that cannot be loaded
+// is treated as a CLASSIC round with no starting balance, so the Classic
+// query keeps its existing behaviour (and its existing errors) for unknown
+// rounds.
+func (s *StatsService) loadRound(ctx context.Context, roundID int64) *domain.Round {
 	round, err := s.repo.GetRoundByID(ctx, roundID)
-	if err != nil {
-		s.log.Warn("load round for stats mode; using classic stats", "round_id", roundID, "error", err)
-		return false
+	if err != nil || round == nil {
+		s.log.Warn("load round for stats; using classic stats", "round_id", roundID, "error", err)
+		return &domain.Round{ID: roundID, MarketMode: domain.MarketClassic}
 	}
-	return round != nil && round.MarketMode.IsLean()
+	return round
 }
 
 // serveArrivals serves due Lean customers. ServeArrivals itself returns early

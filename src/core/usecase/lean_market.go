@@ -34,7 +34,7 @@ func arrivalTimes(start time.Time, windowSeconds, n int, rng *rand.Rand) []time.
 // chooseBasket picks up to n candidates without replacement, each pick
 // weighted by base^TrueFit. With base 2, a joke one fit point higher is twice
 // as likely to be chosen — better jokes sell more, good jokes still sell.
-// Fit is bounded 0..12, so weights stay below 2^12·… and never overflow.
+// Fit is bounded 0..6, so weights stay below base^6 and never overflow.
 // The input slice is not modified.
 //
 // A basket never holds the same joke twice. Teams can publish the same text

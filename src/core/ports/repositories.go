@@ -48,11 +48,13 @@ type LobbyUnassigned struct {
 }
 
 type TeamSummary struct {
-	Team               domain.Team
-	RoundID            int64
-	Rank               int
-	Points             int
-	Profit             float64
+	Team    domain.Team
+	RoundID int64
+	Rank    int
+	Points  int
+	Profit  float64
+	// Balance is the round's starting balance plus Profit: the team's cash.
+	Balance            float64
 	TotalSales         int
 	Performance        string
 	BatchesCreated     int
@@ -83,6 +85,8 @@ type TeamStats struct {
 	TotalJokes       int         `json:"total_jokes"`
 	UnsoldJokes      int         `json:"unsold_jokes"`
 	Profit           float64     `json:"profit"`
+	// Balance is the round's starting balance plus Profit: the team's cash.
+	Balance float64 `json:"balance"`
 	// Lean is set only for LEAN rounds (nil → key omitted, so CLASSIC JSON is
 	// unchanged); Profit already includes its costs.
 	Lean *LeanTeamStats `json:"lean,omitempty"`
@@ -159,6 +163,7 @@ type LeanChartBatchRow struct {
 	ProcessedAt *time.Time
 	JokeRows    int
 	Published   int
+	Discarded   int
 	Sold        int
 	FirstSoldAt *time.Time
 }
@@ -351,6 +356,13 @@ type MarketJoke struct {
 type AICustomerRepository interface {
 	ReplaceAICustomers(ctx context.Context, roundID int64, customers []domain.AICustomer) error
 	ListAICustomers(ctx context.Context, roundID int64) ([]domain.AICustomer, error)
+	// LastArrivalSeq returns the highest arrival_seq created for the round
+	// (0 when none): how many steady arrivals exist so far.
+	LastArrivalSeq(ctx context.Context, roundID int64) (int, error)
+	// InsertArrivals adds steady-arrival customers, each carrying an
+	// ArrivalSeq. A customer whose (round, arrival_seq) already exists is
+	// skipped, so concurrent callers create each arrival exactly once.
+	InsertArrivals(ctx context.Context, roundID int64, customers []domain.AICustomer) error
 	ListCandidateJokes(ctx context.Context, jokeIDs []int64) ([]CandidateJoke, error)
 	ListHoldings(ctx context.Context, roundID, aiCustomerID int64) ([]HeldJoke, error)
 	// BuyJoke locks the customer row, deducts budget, inserts purchase + event, +1 points.

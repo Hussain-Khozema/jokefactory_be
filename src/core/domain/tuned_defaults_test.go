@@ -2,32 +2,38 @@ package domain
 
 import "testing"
 
-// The defaults the 20-team fee sweep validated
-// (docs/superpowers/specs/2026-10-11-tuned-defaults-design.md §2).
-func TestTunedDefaults(t *testing.T) {
-	if DefaultStorageFeePerJokeMinute != 0 || DefaultBuyThreshold != 8 || DefaultPreferenceBase != 5 ||
-		DefaultCustomersPerTeam != 18 {
-		t.Fatalf("storage %v, buy threshold %v, preference base %v, customers per team %d; want 0, 8, 5, 18",
-			DefaultStorageFeePerJokeMinute, DefaultBuyThreshold, DefaultPreferenceBase, DefaultCustomersPerTeam)
-	}
+// The defaults the course asks for: one cost ($0.50 per released joke), a
+// $5 customer budget, a $20 starting balance, buy threshold 4 of 6 with no
+// uncertainty, and 2 customers per team arriving every minute.
+func TestDefaults(t *testing.T) {
 	for _, n := range []int{1, 2} {
 		cfg := DefaultRoundConfigFor(n)
-		if cfg.StorageFeePerJokeMinute != 0 || cfg.BuyThreshold != 8 || cfg.PreferenceBase != 5 ||
-			cfg.CustomersPerTeam != 18 {
-			t.Fatalf("round %d defaults %+v; want storage 0, buy threshold 8, preference base 5, 18 customers per team",
-				n, cfg)
+		if cfg.BuyThreshold != 4 || cfg.Jitter != 0 || cfg.PreferenceBase != 5 {
+			t.Fatalf("round %d buy threshold %v, jitter %v, preference base %v; want 4, 0, 5",
+				n, cfg.BuyThreshold, cfg.Jitter, cfg.PreferenceBase)
 		}
-		// The two costs (listing and hosting); every other fee is 0.
-		if cfg.ShippingFeeSmall != 0 || cfg.ShippingFeeStandard != 0 || cfg.ShippingFeeLarge != 0 ||
-			cfg.HostingFeePerJokeMinute != 0.05 || cfg.CostOfPublishing != 0.1 || cfg.CostOfDiscard != 0 ||
-			cfg.CustomerBudget != 3 || cfg.MarketPrice != 1 || cfg.ArrivalWindowSeconds != 900 || cfg.Jitter != 0.3 {
-			t.Fatalf("round %d defaults %+v; the untuned settings changed", n, cfg)
+		if cfg.CostOfPublishing != 0.5 || cfg.HostingFeePerJokeMinute != 0 || cfg.StorageFeePerJokeMinute != 0 ||
+			cfg.ShippingFeeSmall != 0 || cfg.ShippingFeeStandard != 0 || cfg.ShippingFeeLarge != 0 ||
+			cfg.CostOfDiscard != 0 || cfg.SetupCostPerBatch != 0 || cfg.CarryingCostPerJokeMinute != 0 {
+			t.Fatalf("round %d costs %+v; want only $0.50 per released joke", n, cfg)
+		}
+		if cfg.CustomerBudget != 5 || cfg.MarketPrice != 1 || cfg.StartingBalance != 20 {
+			t.Fatalf("round %d budget %v, price %v, starting balance %v; want 5, 1, 20",
+				n, cfg.CustomerBudget, cfg.MarketPrice, cfg.StartingBalance)
+		}
+		if cfg.CustomersPerMinutePerTeam != 2 || cfg.CustomersPerTeam != 0 || cfg.MarketTeams != 0 {
+			t.Fatalf("round %d arrivals: %v per minute per team, %d per team, %d market teams; want 2, 0, 0",
+				n, cfg.CustomersPerMinutePerTeam, cfg.CustomersPerTeam, cfg.MarketTeams)
 		}
 	}
 }
 
-func TestConfigFromRoundCarriesCustomersPerTeam(t *testing.T) {
-	if got := ConfigFromRound(&Round{CustomersPerTeam: 7}).CustomersPerTeam; got != 7 {
-		t.Fatalf("CustomersPerTeam %d; want 7", got)
+func TestConfigFromRoundCarriesMarketSettings(t *testing.T) {
+	got := ConfigFromRound(&Round{
+		CustomersPerTeam: 7, CustomersPerMinutePerTeam: 1.5, MarketTeams: 4, StartingBalance: 12.5,
+	})
+	if got.CustomersPerTeam != 7 || got.CustomersPerMinutePerTeam != 1.5 || got.MarketTeams != 4 ||
+		got.StartingBalance != 12.5 {
+		t.Fatalf("ConfigFromRound %+v; want 7 per team, 1.5 per minute, 4 teams, balance 12.5", got)
 	}
 }

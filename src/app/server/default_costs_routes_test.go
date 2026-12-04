@@ -11,12 +11,12 @@ import (
 	"jokefactory/src/infra/config"
 )
 
-// twoCostsIssue names what differs from the two costs on a round as the API
-// returns it: listing $0.10 per released joke and hosting $0.05 per
-// joke-minute, every other fee 0. "" when it matches.
-func twoCostsIssue(r map[string]any) string {
+// defaultCostsIssue names what differs from the default costs on a round as the
+// API returns it: listing $0.50 per released joke, every other fee 0
+// (hosting included). "" when it matches.
+func defaultCostsIssue(r map[string]any) string {
 	want := map[string]float64{
-		"cost_of_publishing": 0.1, "hosting_fee_per_joke_minute": 0.05,
+		"cost_of_publishing": 0.5, "hosting_fee_per_joke_minute": 0,
 		"shipping_fee_small": 0, "shipping_fee_standard": 0, "shipping_fee_large": 0,
 		"storage_fee_per_joke_minute": 0, "cost_of_discard": 0,
 	}
@@ -28,10 +28,10 @@ func twoCostsIssue(r map[string]any) string {
 	return ""
 }
 
-// Every way a round comes to exist starts with the two costs (spec §2.1):
+// Every way a round comes to exist starts with the default costs:
 // admin login (rounds 1 and 2), a config call that creates a round (round 3)
 // and Reset Game.
-func TestTwoCostsOnEveryNewRound(t *testing.T) {
+func TestDefaultCostsOnEveryNewRound(t *testing.T) {
 	st := testutil.NewStore()
 	cfg := &config.Config{Admin: config.AdminConfig{AdminPassword: "pw"}}
 	h := server.New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), st, nil, nil).Router()
@@ -56,8 +56,8 @@ func TestTwoCostsOnEveryNewRound(t *testing.T) {
 				continue
 			}
 			seen++
-			if k := twoCostsIssue(m); k != "" {
-				t.Errorf("%s: public round %v %s = %v; want the two costs", when, m["round_number"], k, m[k])
+			if k := defaultCostsIssue(m); k != "" {
+				t.Errorf("%s: public round %v %s = %v; want the default costs", when, m["round_number"], k, m[k])
 			}
 		}
 		if seen != 2 {
@@ -71,8 +71,8 @@ func TestTwoCostsOnEveryNewRound(t *testing.T) {
 		t.Fatalf("config creating round 3: %d %v", code, body)
 	}
 	r3 := body["data"].(map[string]any)["round"].(map[string]any)
-	if k := twoCostsIssue(r3); k != "" {
-		t.Errorf("round 3 created by config: %s = %v; want the two costs", k, r3[k])
+	if k := defaultCostsIssue(r3); k != "" {
+		t.Errorf("round 3 created by config: %s = %v; want the default costs", k, r3[k])
 	}
 
 	code, body = feesRequest(t, h, http.MethodPost, "/v1/instructor/rounds/1/config", instructor,

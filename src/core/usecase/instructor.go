@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"math"
 	"math/rand"
@@ -74,6 +75,12 @@ func (s *InstructorService) Config(ctx context.Context, roundID int64, cfg *doma
 		return nil, err
 	}
 	if profile != nil {
+		upgraded, changed := scoring.UpgradeLegacyIdealProfile(profile)
+		if changed {
+			// A client built for the twelve-dimension rubric (a cached page).
+			s.log.Warn("ideal profile upgraded from the twelve-dimension rubric", "round_id", roundID)
+			profile = upgraded
+		}
 		if err := scoring.ValidateIdealProfile(profile); err != nil {
 			return nil, err
 		}
@@ -105,8 +112,9 @@ func (s *InstructorService) Config(ctx context.Context, roundID int64, cfg *doma
 
 // checkStartedRoundLock refuses, once a round has left CONFIGURED, to change
 // market_mode or (for a LEAN round) any lean setting: the five lean fees,
-// listing (cost_of_publishing), discard (cost_of_discard) and
-// customers_per_team included.
+// listing (cost_of_publishing), discard (cost_of_discard), customers_per_team,
+// the arrival rate, the buy threshold and its jitter, and the starting
+// balance included.
 // Lean customers get arrival times only in StartRound, so a mode switch
 // mid-round would strand them (to LEAN) or make them all shop at once (to
 // CLASSIC); and the fees are read at stats time, so changing them later would
@@ -143,7 +151,10 @@ func errStartedRoundLocked() error {
 // NUMERIC(_,2); carrying cost, storage and hosting fees NUMERIC(_,4)), so a
 // value that round-trips through the database counts as unchanged. The fees
 // are read at stats time, so changing one after the start would rewrite the
-// round's past profits.
+// round's past profits. Steady-arrival customers are created as the round
+// runs, so a mid-round change to the rate, threshold or jitter would make
+// early and late customers play by different rules; the starting balance is
+// read at stats time like the fees.
 func leanSettingsChanged(r *domain.Round, cfg *domain.RoundConfig) bool {
 	return r.ArrivalWindowSeconds != cfg.ArrivalWindowSeconds ||
 		r.WIPLimit != cfg.WIPLimit ||
@@ -157,7 +168,11 @@ func leanSettingsChanged(r *domain.Round, cfg *domain.RoundConfig) bool {
 		!sameAtScale(r.HostingFeePerJokeMinute, cfg.HostingFeePerJokeMinute, 10000) ||
 		!sameAtScale(r.CostOfPublishing, cfg.CostOfPublishing, 100) ||
 		!sameAtScale(r.CostOfDiscard, cfg.CostOfDiscard, 100) ||
-		r.CustomersPerTeam != cfg.CustomersPerTeam
+		r.CustomersPerTeam != cfg.CustomersPerTeam ||
+		!sameAtScale(r.CustomersPerMinutePerTeam, cfg.CustomersPerMinutePerTeam, 100) ||
+		!sameAtScale(r.BuyThreshold, cfg.BuyThreshold, 100) ||
+		!sameAtScale(r.Jitter, cfg.Jitter, 100) ||
+		!sameAtScale(r.StartingBalance, cfg.StartingBalance, 100)
 }
 
 func sameAtScale(a, b, scale float64) bool {
@@ -180,8 +195,15 @@ func validateRoundConfig(cfg *domain.RoundConfig) error {
 	if cfg.FeedbackPassThreshold < 0 || cfg.FeedbackPassThreshold > 1 {
 		return domain.NewValidationError("feedback_pass_threshold", "must be between 0 and 1")
 	}
+	if cfg.BuyThreshold < 0 || cfg.BuyThreshold > scoring.MaxFit() {
+		return domain.NewValidationError("buy_threshold",
+			fmt.Sprintf("must be between 0 and %g (the highest possible fit)", scoring.MaxFit()))
+	}
 	if cfg.Jitter < 0 {
 		return domain.NewValidationError("jitter", "must be >= 0")
+	}
+	if cfg.StartingBalance < 0 || cfg.StartingBalance > maxStartingBalance {
+		return domain.NewValidationError("starting_balance", "must be between 0 and 1000000")
 	}
 	if cfg.SwapMargin < 0 {
 		return domain.NewValidationError("swap_margin", "must be >= 0")
@@ -218,6 +240,11 @@ func validateLeanConfig(cfg *domain.RoundConfig) error {
 	if cfg.CustomersPerTeam < 0 || cfg.CustomersPerTeam > maxCustomersPerTeam {
 		return domain.NewValidationError("customers_per_team", "must be between 0 and 1000 (0 means use customer_count)")
 	}
+	// 0 means "use the arrival window".
+	if cfg.CustomersPerMinutePerTeam < 0 || cfg.CustomersPerMinutePerTeam > maxCustomersPerMinutePerTeam {
+		return domain.NewValidationError("customers_per_minute_per_team",
+			"must be between 0 and 60 (0 means customers arrive over arrival_window_seconds)")
+	}
 	// The column is NUMERIC(6,2) CHECK > 1: validate the value Postgres will
 	// store, so 1.001 (stored as 1.00) is a 400 rather than a DB error.
 	if math.Round(cfg.PreferenceBase*100)/100 <= 1 {
@@ -229,6 +256,13 @@ func validateLeanConfig(cfg *domain.RoundConfig) error {
 // maxCustomersPerTeam caps customers_per_team so a large class cannot ask for
 // an unbounded number of AI customers.
 const maxCustomersPerTeam = 1000
+
+// maxCustomersPerMinutePerTeam caps the steady arrival rate (one customer a
+// second per team).
+const maxCustomersPerMinutePerTeam = 60
+
+// maxStartingBalance keeps starting_balance well inside its NUMERIC(10,2) column.
+const maxStartingBalance = 1_000_000
 
 // validateLeanFees checks the five Lean fees: none negative, and a bigger
 // shipment never ships for less (small <= standard <= large).
@@ -416,15 +450,22 @@ func (s *InstructorService) StartRound(ctx context.Context, roundID int64) (*dom
 	return round, nil
 }
 
-// sizeLeanMarket gives a LEAN round with customers_per_team > 0 a
-// customer_count of customers_per_team × T, T being the teams with at least
+// sizeLeanMarket sizes a LEAN round's market to T, the teams with at least
 // one participant assigned as JM or MARKETING right now (the lobby's teams;
-// at least 1). StartRound calls it before the round leaves CONFIGURED, and
-// the count is stored before any customer is generated, so the instructor
-// screens and stats show the real number. CLASSIC rounds, and
+// at least 1):
+//
+//   - steady arrivals (customers_per_minute_per_team > 0): market_teams
+//     becomes T, so customers_per_minute_per_team × T arrive every minute;
+//   - otherwise, customers_per_team > 0: customer_count becomes
+//     customers_per_team × T.
+//
+// StartRound calls it before the round leaves CONFIGURED, and the size is
+// stored before any customer is generated, so the instructor screens and
+// stats show the real numbers. CLASSIC rounds, and a window-mode round with
 // customers_per_team 0, keep the configured customer_count.
 func (s *InstructorService) sizeLeanMarket(ctx context.Context, round *domain.Round) error {
-	if round.MarketMode != domain.MarketLean || round.CustomersPerTeam <= 0 {
+	steady := round.CustomersPerMinutePerTeam > 0
+	if round.MarketMode != domain.MarketLean || (!steady && round.CustomersPerTeam <= 0) {
 		return nil
 	}
 	lobby, err := s.repo.GetLobby(ctx, round.ID)
@@ -432,14 +473,23 @@ func (s *InstructorService) sizeLeanMarket(ctx context.Context, round *domain.Ro
 		return err
 	}
 	teams := max(lobby.Summary.TeamCount, 1)
-	count := round.CustomersPerTeam * teams
-	if count == round.CustomerCount {
-		return nil
-	}
 	cfg := domain.ConfigFromRound(round)
-	cfg.CustomerCount = count
-	s.log.Info("lean market sized", "round_id", round.ID, "customers_per_team", round.CustomersPerTeam,
-		"teams", teams, "customer_count", count)
+	if steady {
+		if teams == round.MarketTeams {
+			return nil
+		}
+		cfg.MarketTeams = teams
+		s.log.Info("lean market sized", "round_id", round.ID,
+			"customers_per_minute_per_team", round.CustomersPerMinutePerTeam, "teams", teams)
+	} else {
+		count := round.CustomersPerTeam * teams
+		if count == round.CustomerCount {
+			return nil
+		}
+		cfg.CustomerCount = count
+		s.log.Info("lean market sized", "round_id", round.ID, "customers_per_team", round.CustomersPerTeam,
+			"teams", teams, "customer_count", count)
+	}
 	_, err = s.repo.UpdateRoundConfig(ctx, round.ID, &cfg)
 	return err
 }
@@ -561,6 +611,12 @@ func MergeConfig(base *domain.RoundConfig, overlay *PartialRoundConfig) domain.R
 	if overlay.CustomersPerTeam != nil {
 		cfg.CustomersPerTeam = *overlay.CustomersPerTeam
 	}
+	if overlay.CustomersPerMinutePerTeam != nil {
+		cfg.CustomersPerMinutePerTeam = *overlay.CustomersPerMinutePerTeam
+	}
+	if overlay.StartingBalance != nil {
+		cfg.StartingBalance = *overlay.StartingBalance
+	}
 	return cfg
 }
 
@@ -595,4 +651,9 @@ type PartialRoundConfig struct {
 
 	// CustomersPerTeam: nil keeps the existing value; 0 means fixed count.
 	CustomersPerTeam *int
+	// CustomersPerMinutePerTeam: nil keeps the existing value; 0 means the
+	// arrival window.
+	CustomersPerMinutePerTeam *float64
+	// StartingBalance: nil keeps the existing value.
+	StartingBalance *float64
 }

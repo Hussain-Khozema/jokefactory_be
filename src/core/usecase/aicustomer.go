@@ -30,45 +30,96 @@ func NewAICustomerService(repo ports.Store, rng *rand.Rand, log *slog.Logger) *A
 	return &AICustomerService{repo: repo, rng: rng, log: log}
 }
 
-// GenerateCustomers creates N AI customers for a round with threshold = τ ± jitter.
+// GenerateCustomers creates a round's AI customers at start, each with
+// threshold = τ ± jitter. A LEAN round with steady arrivals
+// (CustomersPerMinutePerTeam > 0) starts with none: ServeArrivals creates
+// them as they arrive. Any customers left from an earlier start are removed.
 func (s *AICustomerService) GenerateCustomers(ctx context.Context, round *domain.Round) error {
 	if round == nil {
 		return domain.NewValidationError("round", "round is required")
+	}
+	if steadyArrivals(round) {
+		return s.repo.ReplaceAICustomers(ctx, round.ID, nil)
 	}
 	n := round.CustomerCount
 	if n <= 0 {
 		n = domain.DefaultCustomerCount
 	}
+	s.rngMu.Lock()
 	customers := make([]domain.AICustomer, 0, n)
 	for i := 0; i < n; i++ {
-		jitter := (s.rng.Float64()*2 - 1) * round.Jitter // [-jitter, +jitter]
-		customers = append(customers, domain.AICustomer{
-			RoundID:           round.ID,
-			PersonalThreshold: round.BuyThreshold + jitter,
-			StartingBudget:    round.CustomerBudget,
-			RemainingBudget:   round.CustomerBudget,
-		})
+		customers = append(customers, s.newCustomer(round))
 	}
 	if round.MarketMode.IsLean() {
 		start := time.Now().UTC()
 		if round.StartedAt != nil {
 			start = *round.StartedAt
 		}
-		s.rngMu.Lock()
 		arrivals := arrivalTimes(start, round.ArrivalWindowSeconds, len(customers), s.rng)
-		s.rngMu.Unlock()
 		for i := range customers {
 			at := arrivals[i]
 			customers[i].ArrivesAt = &at
 		}
 	}
+	s.rngMu.Unlock()
 	return s.repo.ReplaceAICustomers(ctx, round.ID, customers)
 }
 
-// ServeArrivals serves every Lean customer whose arrival time has passed.
-// Each one shops once from the current shelf (ListPublishedCandidates),
-// buying up to budget/price jokes by fit-weighted choice, then never shops
-// again. A no-op for CLASSIC rounds and for rounds that are not ACTIVE.
+// newCustomer draws one customer for the round. Callers hold rngMu.
+func (s *AICustomerService) newCustomer(round *domain.Round) domain.AICustomer {
+	jitter := (s.rng.Float64()*2 - 1) * round.Jitter // [-jitter, +jitter]
+	return domain.AICustomer{
+		RoundID:           round.ID,
+		PersonalThreshold: round.BuyThreshold + jitter,
+		StartingBudget:    round.CustomerBudget,
+		RemainingBudget:   round.CustomerBudget,
+	}
+}
+
+// steadyArrivals reports whether a round's customers arrive at a steady
+// rate for as long as it runs, rather than all being created at start.
+func steadyArrivals(round *domain.Round) bool {
+	return round.MarketMode.IsLean() && round.CustomersPerMinutePerTeam > 0
+}
+
+// createDueArrivals creates, for a steady-arrival round, every customer who
+// has arrived by now and does not exist yet. Arrival k (1, 2, …) arrives
+// k / (rate × teams) minutes after the start, so customers are spread evenly
+// and the count at any moment depends only on the elapsed time: callers
+// racing on the same poll compute the same arrivals, and the store's unique
+// arrival number keeps the duplicates out.
+func (s *AICustomerService) createDueArrivals(ctx context.Context, round *domain.Round, now time.Time) error {
+	if !steadyArrivals(round) || round.StartedAt == nil {
+		return nil
+	}
+	perMinute := round.CustomersPerMinutePerTeam * float64(max(round.MarketTeams, 1))
+	elapsed := now.Sub(*round.StartedAt).Minutes()
+	due := int(math.Floor(elapsed * perMinute))
+	if due <= 0 {
+		return nil
+	}
+	last, err := s.repo.LastArrivalSeq(ctx, round.ID)
+	if err != nil || last >= due {
+		return err
+	}
+	s.rngMu.Lock()
+	customers := make([]domain.AICustomer, 0, due-last)
+	for seq := last + 1; seq <= due; seq++ {
+		c := s.newCustomer(round)
+		at := round.StartedAt.Add(time.Duration(float64(seq) / perMinute * float64(time.Minute)))
+		n := seq
+		c.ArrivesAt, c.ArrivalSeq = &at, &n
+		customers = append(customers, c)
+	}
+	s.rngMu.Unlock()
+	return s.repo.InsertArrivals(ctx, round.ID, customers)
+}
+
+// ServeArrivals serves every Lean customer whose arrival time has passed,
+// first creating the steady arrivals due by now. Each customer shops once
+// from the current shelf (ListPublishedCandidates), buying up to
+// budget/price jokes by fit-weighted choice, then never shops again. A no-op
+// for CLASSIC rounds and for rounds that are not ACTIVE.
 //
 // AT-MOST-ONCE, deliberately: customers are claimed (shopped_at committed)
 // before any purchase is made. A crash mid-serve therefore loses that
@@ -87,6 +138,9 @@ func (s *AICustomerService) ServeArrivals(ctx context.Context, roundID int64, no
 	}
 	serveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
+	if err := s.createDueArrivals(serveCtx, round, now); err != nil {
+		return err
+	}
 	due, err := s.repo.ClaimDueCustomers(serveCtx, roundID, now)
 	if err != nil || len(due) == 0 {
 		return err

@@ -93,7 +93,7 @@ func TestLeanFeesRoutes(t *testing.T) {
 		}
 	}
 	if r1 := publicRound(1); r1["shipping_fee_standard"] != 0.0 || r1["storage_fee_per_joke_minute"] != 0.0 ||
-		r1["hosting_fee_per_joke_minute"] != 0.05 || r1["batch_size"] != 5.0 {
+		r1["hosting_fee_per_joke_minute"] != 0.0 || r1["batch_size"] != 5.0 {
 		t.Errorf("public round 1 = %v; want the default fees and batch size 5", r1)
 	}
 

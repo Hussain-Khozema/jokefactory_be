@@ -46,7 +46,7 @@ func newSalesFixture(t *testing.T) *salesFixture {
 	defaults.CustomerCount = 5
 	defaults.CustomerBudget = 3
 	defaults.MarketPrice = 1
-	defaults.BuyThreshold = 7
+	defaults.BuyThreshold = 4
 	defaults.Jitter = 0
 	if _, err := store.InsertRoundConfig(ctx, 1, &defaults); err != nil {
 		t.Fatal(err)

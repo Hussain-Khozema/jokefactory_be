@@ -39,6 +39,14 @@ type PublicRound struct {
 	// CustomersPerTeam (0 = fixed customer_count). Not secret; on the public
 	// round so the instructor CONFIG screen can show the stored value.
 	CustomersPerTeam int `json:"customers_per_team"`
+
+	// Steady arrivals: customers per staffed team per minute (0 = arrival
+	// window), and the staffed teams the round was sized for at start.
+	CustomersPerMinutePerTeam float64 `json:"customers_per_minute_per_team"`
+	MarketTeams               int     `json:"market_teams"`
+
+	// StartingBalance is each team's cash at the start of the round.
+	StartingBalance float64 `json:"starting_balance"`
 }
 
 // InstructorRound includes engine knobs instructors may tune.
@@ -88,6 +96,10 @@ func ToPublicRound(rd *domain.Round) PublicRound {
 		HostingFeePerJokeMinute: rd.HostingFeePerJokeMinute,
 
 		CustomersPerTeam: rd.CustomersPerTeam,
+
+		CustomersPerMinutePerTeam: rd.CustomersPerMinutePerTeam,
+		MarketTeams:               rd.MarketTeams,
+		StartingBalance:           rd.StartingBalance,
 	}
 }
 

@@ -12,8 +12,8 @@ import (
 	"jokefactory/src/core/usecase/testutil"
 )
 
-// leanRound seeds a LEAN round with two published, classified jokes (fit 11
-// and fit 7) on two teams and returns the round and the joke ids.
+// leanRound seeds a LEAN round with two published, classified jokes (fit 5.5
+// and fit 3.5) on two teams and returns the round and the joke ids.
 func leanRound(t *testing.T, st *testutil.Store) (*domain.Round, int64, int64) {
 	t.Helper()
 	ctx := context.Background()
@@ -22,9 +22,10 @@ func leanRound(t *testing.T, st *testutil.Store) (*domain.Round, int64, int64) {
 	cfg.CustomerCount = 10
 	cfg.CustomerBudget = 3
 	cfg.MarketPrice = 1
-	cfg.BuyThreshold = 7
+	cfg.BuyThreshold = 3.5
 	cfg.Jitter = 0
 	cfg.ArrivalWindowSeconds = 100
+	cfg.CustomersPerMinutePerTeam = 0 // the arrival window
 	cfg.PreferenceBase = 2
 	if _, err := st.InsertRoundConfig(ctx, 1, &cfg); err != nil {
 		t.Fatal(err)
@@ -47,8 +48,8 @@ func leanRound(t *testing.T, st *testutil.Store) (*domain.Round, int64, int64) {
 		{ID: lo, BatchID: 2, Text: "fair", Title: &title, PublishStatus: domain.PublishPublished},
 	}}
 	st.NextBatch, st.NextJoke = 3, 202
-	st.JokeFits[hi] = &domain.JokeFit{JokeID: hi, RoundID: 1, TrueFit: 11}
-	st.JokeFits[lo] = &domain.JokeFit{JokeID: lo, RoundID: 1, TrueFit: 7}
+	st.JokeFits[hi] = &domain.JokeFit{JokeID: hi, RoundID: 1, TrueFit: 5.5}
+	st.JokeFits[lo] = &domain.JokeFit{JokeID: lo, RoundID: 1, TrueFit: 3.5}
 	return round, hi, lo
 }
 
@@ -128,23 +129,23 @@ func TestServeArrivalsServesOnlyDueCustomersOnce(t *testing.T) {
 		t.Fatalf("re-serve changed count to %d", n)
 	}
 
-	// Everyone is served by the end of the window; the fit-11 joke sold to all 10.
+	// Everyone is served by the end of the window; the fit-5.5 joke sold to all 10.
 	_ = svc.ServeArrivals(context.Background(), round.ID, round.StartedAt.Add(100*time.Second))
 	if n := countServed(t, st, round.ID); n != 10 {
 		t.Fatalf("served %d at window end", n)
 	}
 	if sold := soldCount(t, st, hi); sold != 10 {
-		t.Fatalf("fit-11 joke sold %d times", sold)
+		t.Fatalf("fit-5.5 joke sold %d times", sold)
 	}
 	if sold := soldCount(t, st, lo); sold != 10 {
-		t.Fatalf("fit-7 joke sold %d times (budget allows both)", sold)
+		t.Fatalf("fit-3.5 joke sold %d times (budget allows both)", sold)
 	}
 }
 
 func TestServeArrivalsSkipsJokesBelowThreshold(t *testing.T) {
 	st := testutil.NewStore()
 	round, hi, lo := leanRound(t, st)
-	round.BuyThreshold = 9 // fit-7 joke no longer qualifies
+	round.BuyThreshold = 4.5 // fit-3.5 joke no longer qualifies
 	st.Rounds[round.ID] = round
 	svc := NewAICustomerService(st, rand.New(rand.NewSource(1)), slog.Default())
 	_ = svc.GenerateCustomers(context.Background(), round)
@@ -227,7 +228,7 @@ func TestServeArrivalsSellsACustomerOneCopyOfADuplicatedJoke(t *testing.T) {
 	st.Batches[1].Jokes = append(st.Batches[1].Jokes, domain.Joke{
 		ID: dup, BatchID: 1, Text: "  STRONG ", Title: &title, PublishStatus: domain.PublishPublished,
 	})
-	st.JokeFits[dup] = &domain.JokeFit{JokeID: dup, RoundID: 1, TrueFit: 11}
+	st.JokeFits[dup] = &domain.JokeFit{JokeID: dup, RoundID: 1, TrueFit: 5.5}
 	svc := NewAICustomerService(st, rand.New(rand.NewSource(1)), slog.Default())
 	if err := svc.GenerateCustomers(context.Background(), round); err != nil {
 		t.Fatal(err)
@@ -238,7 +239,7 @@ func TestServeArrivalsSellsACustomerOneCopyOfADuplicatedJoke(t *testing.T) {
 		t.Fatalf("copies of the duplicated joke sold %d times across 10 customers, want exactly 10 (one each)", copies)
 	}
 	if soldCount(t, st, lo) != 10 {
-		t.Fatalf("fit-7 joke sold %d", soldCount(t, st, lo))
+		t.Fatalf("fit-3.5 joke sold %d", soldCount(t, st, lo))
 	}
 	for _, c := range mustList(t, st, round.ID) {
 		if c.RemainingBudget != 1 { // budget 3: one copy of "strong" + "fair"

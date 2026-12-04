@@ -9,10 +9,12 @@ import (
 	"jokefactory/src/core/ports"
 )
 
+// Feedback names three of the six dimensions per joke (1 Good + 2 Improve),
+// so a joke's feedback never spells out most of the hidden ideal.
 const (
-	feedbackTargetGood    = 2
-	feedbackTargetImprove = 3
-	feedbackTargetTotal   = 5
+	feedbackTargetGood    = 1
+	feedbackTargetImprove = 2
+	feedbackTargetTotal   = 3
 )
 
 // Hint directions for a missed ordinal dimension: move toward the start of
@@ -99,10 +101,10 @@ func (s *FeedbackService) Get(ctx context.Context, roundID, teamID, userID int64
 	return out, nil
 }
 
-// FeedbackStart picks where a joke's walk through the 12 dimensions begins.
+// FeedbackStart picks where a joke's walk through the dimensions begins.
 // Starting every joke at Length made jokes that missed the same early
-// dimensions show identical feedback, and later dimensions (Structure through
-// Title Fit) almost never appeared. Starting at jokeID mod 12 varies it from
+// dimensions show identical feedback, and later dimensions almost never
+// appeared. Starting at jokeID mod the dimension count varies it from
 // joke to joke while staying stable across reloads.
 func FeedbackStart(jokeID int64) int {
 	n := int64(len(scoring.AllDimensions))
@@ -111,14 +113,11 @@ func FeedbackStart(jokeID int64) int {
 
 // DirectionHint says which way a missed ordinal dimension should move toward
 // the ideal: HintLower (toward the first category of its scale) or HintHigher.
-// It is "" for non-ordinal dimensions, unknown categories, the catch-all, or a
+// It is "" for non-ordinal dimensions, unknown categories, or a
 // joke already on the ideal.
 func DirectionHint(dim domain.Dimension, ideal, joke string) string {
 	spec, ok := scoring.Specs[dim]
 	if !ok || spec.Scoring != scoring.Ordinal || ideal == "" || joke == "" {
-		return ""
-	}
-	if ideal == scoring.CatchAll || joke == scoring.CatchAll {
 		return ""
 	}
 	ii, ji := -1, -1
@@ -145,8 +144,8 @@ func SelectFeedbackDimensions(dimFits map[domain.Dimension]float64, threshold fl
 	return SelectFeedbackDimensionsFrom(dimFits, threshold, 0)
 }
 
-// SelectFeedbackDimensionsFrom picks up to 2 Good + 3 Improve dimensions.
-// Pass = dim_fit >= threshold. Prefer 3 Improve + 2 Good; backfill from the
+// SelectFeedbackDimensionsFrom picks up to 1 Good + 2 Improve dimensions.
+// Pass = dim_fit >= threshold. Prefer 2 Improve + 1 Good; backfill from the
 // other side when short. Dimensions are taken in scoring.AllDimensions order
 // starting at index start and wrapping around. Returned names never include
 // fit values.

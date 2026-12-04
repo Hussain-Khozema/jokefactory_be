@@ -99,6 +99,14 @@ type ConfigRequest struct {
 	// CustomersPerTeam (0-1000): at start a LEAN round gets this many
 	// customers per staffed team; 0 keeps customer_count. Locked once started.
 	CustomersPerTeam *int `json:"customers_per_team"`
+
+	// CustomersPerMinutePerTeam (0-60): customers arriving per staffed team
+	// every minute until the round ends; 0 uses arrival_window_seconds.
+	// Locked once started.
+	CustomersPerMinutePerTeam *float64 `json:"customers_per_minute_per_team"`
+
+	// StartingBalance (>= 0): each team's cash at the start. Locked once started.
+	StartingBalance *float64 `json:"starting_balance"`
 }
 
 // IdealProfileToDomain converts a string-keyed map to domain.IdealProfile.

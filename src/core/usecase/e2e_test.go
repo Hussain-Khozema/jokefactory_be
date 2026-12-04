@@ -38,7 +38,7 @@ func TestEndToEndRound(t *testing.T) {
 	defaults.MarketPrice = 1
 	defaults.CostOfPublishing = 0.10
 	defaults.CostOfDiscard = 0.01
-	defaults.BuyThreshold = 7
+	defaults.BuyThreshold = 4
 	defaults.Jitter = 0
 	defaults.FeedbackJokeCount = 3
 	if _, err := store.InsertRoundConfig(ctx, 1, &defaults); err != nil {
@@ -102,8 +102,8 @@ func TestEndToEndRound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fit.TrueFit < 7 {
-		t.Fatalf("true_fit = %v, want >= 7", fit.TrueFit)
+	if fit.TrueFit < domain.DefaultBuyThreshold {
+		t.Fatalf("true_fit = %v, want >= %v", fit.TrueFit, domain.DefaultBuyThreshold)
 	}
 
 	if testutil.PurchaseCount(store, pubID) != 5 {

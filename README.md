@@ -35,11 +35,11 @@ src/
 ## Game flow
 
 1. Students join; instructor assigns JM + Marketing per team and configures the round (including hidden `ideal_profile`).
-2. Instructor starts the round → AI customers generated with personal buy thresholds.
+2. Instructor starts the round. In the default Lean market, 2 AI customers per staffed team arrive every minute until the instructor ends the round; each shops once (personal buy threshold, $5 budget) and leaves.
 3. JM submits batches; Marketing claims, titles, publishes/discards.
-4. Published batches are classified asynchronously (Length in code + LLM for 11 dims).
+4. Published batches are classified asynchronously on six dimensions (Length in code; Topic, Complexity, Wordplay, Timeliness and Title Fit by the LLM).
 5. Fit is materialized; AI customers buy/swap against `true_fit`.
-6. Teams poll feedback (curated Good/Improve dims) and summary; instructor polls leaderboard stats.
+6. Teams poll feedback (1 dimension done well, 2 to improve) and summary (balance = $20 starting balance + profit); instructor polls leaderboard stats.
 
 ## API (base `/v1`)
 
@@ -217,6 +217,16 @@ No migration: the two costs are new defaults (listing `cost_of_publishing` $0.10
 3. Press **Reset Game** before the next class. Rounds written before this deploy, live ones included, keep the old five fees until they are reset. After the reset, open Setup and confirm Rounds 1 and 2 show only Listing and Hosting.
 
 Rollback: redeploy the previous image (and frontend, if needed). Nothing in the database changes shape, so there is nothing to migrate down; rounds reset under the new defaults keep the two costs until the next Reset Game.
+
+### Deploying the six-dimension rubric, steady arrivals and starting balance (migrations 0007–0009)
+
+The rubric goes to six dimensions (Length, Topic, Complexity, Wordplay, Timeliness, Title Fit; a joke scores 0–6), customers arrive steadily (`customers_per_minute_per_team`, default 2, for as long as the round runs), and every team starts with `starting_balance` ($20). New defaults: buy threshold 4 (of 6), jitter 0, customer budget $5, only cost $0.50 per released joke (hosting and every other fee 0).
+
+1. Migrate first: `DB_DSN=<DSN> make migrate-up`, then `make migrate-status` and confirm 0007, 0008 and 0009 are Applied. 0007 renames the `FRESHNESS` dimension to `TIMELINESS` and maps stored ideal profiles onto the six dimensions; the new backend reads the 0008/0009 columns on every round query, so it fails until they are applied.
+2. Deploy the backend, then the frontend straight after. The frontends are not interchangeable this time: an old frontend's Setup can send a buy threshold above 6, which the new backend refuses. An old frontend's eleven-key ideal profile is still accepted (dropped dimensions are ignored, old categories mapped, and a warning logged).
+3. Press **Reset Game** before the next class: it gives Rounds 1 and 2 the new defaults and clears jokes classified on the old rubric.
+
+Rollback: the old image expects the `FRESHNESS` dimension and twelve-dimension profiles. Run `make migrate-down` three times (0009, 0008, 0007), redeploy both old images, then press **Reset Game** and set the ideal profiles again (the dropped dimensions cannot be recovered).
 
 ## Make targets
 

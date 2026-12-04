@@ -78,8 +78,8 @@ func TestPublishClassifiesAndMaterializesFit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get fit: %v", err)
 	}
-	if fit.TrueFit != 12.0 {
-		t.Fatalf("true_fit = %v, want 12", fit.TrueFit)
+	if fit.TrueFit != 6.0 {
+		t.Fatalf("true_fit = %v, want 6", fit.TrueFit)
 	}
 
 	vals, err := store.ListJokeDimensionValues(ctx, jokeID)

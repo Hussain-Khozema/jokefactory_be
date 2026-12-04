@@ -220,6 +220,8 @@ func partialConfig(req *dto.ConfigRequest) *usecase.PartialRoundConfig {
 		StorageFeePerJokeMinute:   req.StorageFeePerJokeMinute,
 		HostingFeePerJokeMinute:   req.HostingFeePerJokeMinute,
 		CustomersPerTeam:          req.CustomersPerTeam,
+		CustomersPerMinutePerTeam: req.CustomersPerMinutePerTeam,
+		StartingBalance:           req.StartingBalance,
 	}
 }
 
@@ -247,6 +249,8 @@ func hasConfigFields(req *dto.ConfigRequest) bool {
 		req.StorageFeePerJokeMinute != nil ||
 		req.HostingFeePerJokeMinute != nil ||
 		req.CustomersPerTeam != nil ||
+		req.CustomersPerMinutePerTeam != nil ||
+		req.StartingBalance != nil ||
 		req.IdealProfile != nil
 }
 

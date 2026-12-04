@@ -38,8 +38,9 @@ func TestCustomersPerTeamRoutes(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("empty config: %d %v", code, body)
 	}
-	if r := roundOf(body); r["customers_per_team"] != 18.0 {
-		t.Errorf("round 1 after login: customers_per_team %v; want 18", r["customers_per_team"])
+	if r := roundOf(body); r["customers_per_team"] != 0.0 || r["customers_per_minute_per_team"] != 2.0 ||
+		r["starting_balance"] != 20.0 {
+		t.Errorf("round 1 after login = %v; want customers_per_team 0, 2 customers per minute per team, balance 20", r)
 	}
 
 	code, body = feesRequest(t, h, http.MethodPost, "/v1/instructor/rounds/2/config", instructor,
@@ -47,7 +48,7 @@ func TestCustomersPerTeamRoutes(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("config: %d %v", code, body)
 	}
-	if r := roundOf(body); r["customers_per_team"] != 12.0 || r["buy_threshold"] != 8.0 || r["preference_base"] != 5.0 ||
+	if r := roundOf(body); r["customers_per_team"] != 12.0 || r["buy_threshold"] != 4.0 || r["preference_base"] != 5.0 ||
 		r["storage_fee_per_joke_minute"] != 0.0 {
 		t.Errorf("instructor round 2 = %v; want customers_per_team 12 and the tuned defaults", r)
 	}
@@ -58,7 +59,7 @@ func TestCustomersPerTeamRoutes(t *testing.T) {
 	}
 	for _, r := range body["data"].(map[string]any)["rounds"].([]any) {
 		m := r.(map[string]any)
-		want := 18.0 // round 1: the default
+		want := 0.0 // round 1: the default
 		if m["round_number"] == 2.0 {
 			want = 12 // round 2: as configured above
 		}
@@ -76,10 +77,12 @@ func TestCustomersPerTeamRoutes(t *testing.T) {
 		}
 	}
 
-	// Start round 1 through the /start body; no teams are assigned, so T = 1.
+	// Start round 1 through the /start body on the arrival-window rule; no
+	// teams are assigned, so T = 1.
 	code, body = feesRequest(t, h, http.MethodPost, "/v1/instructor/rounds/1/start", instructor, map[string]any{
-		"customers_per_team": 15,
-		"ideal_profile":      dto.IdealProfileFromDomain(testutil.ValidIdealProfile()),
+		"customers_per_team":            15,
+		"customers_per_minute_per_team": 0,
+		"ideal_profile":                 dto.IdealProfileFromDomain(testutil.ValidIdealProfile()),
 	})
 	if code != http.StatusOK {
 		t.Fatalf("start: %d %v", code, body)
