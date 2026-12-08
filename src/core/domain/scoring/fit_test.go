@@ -52,6 +52,14 @@ func TestDimFitCategorical(t *testing.T) {
 	if got := DimFit(dim, "Food", "Animals|Work"); got != 0.0 {
 		t.Fatalf("neither topic = %v, want 0.0", got)
 	}
+
+	// Humor Style is categorical too: no partial credit for a near style.
+	if got := DimFit(domain.DimHumorStyle, "Irony", "Irony"); got != 1.0 {
+		t.Fatalf("humor style match = %v, want 1.0", got)
+	}
+	if got := DimFit(domain.DimHumorStyle, "Irony", "Absurdity"); got != 0.0 {
+		t.Fatalf("humor style miss = %v, want 0.0", got)
+	}
 }
 
 func TestDimFitTitleFitGraded(t *testing.T) {
@@ -72,24 +80,26 @@ func TestDimFitTitleFitGraded(t *testing.T) {
 	}
 }
 
-func TestWorkedExample_TrueFit375(t *testing.T) {
+func TestWorkedExample_TrueFit475(t *testing.T) {
 	t.Parallel()
 	profile := IdealProfile{
 		domain.DimLength:     "Medium",
 		domain.DimTopic:      "Work",
+		domain.DimHumorStyle: "Observational",
 		domain.DimComplexity: "Moderate",
 		domain.DimWordplay:   "Medium",
 	}
 	classification := Classification{
-		domain.DimLength:     "Medium",     // 1.0 exact
-		domain.DimTopic:      "Work",       // 1.0 match
-		domain.DimComplexity: "Thoughtful", // 0.5 adjacent
-		domain.DimWordplay:   "Heavy",      // 0.5 adjacent
-		domain.DimTitleFit:   "Strong",     // 0.75 graded
+		domain.DimLength:     "Medium",        // 1.0 exact
+		domain.DimTopic:      "Work",          // 1.0 match
+		domain.DimHumorStyle: "Observational", // 1.0 match
+		domain.DimComplexity: "Thoughtful",    // 0.5 adjacent
+		domain.DimWordplay:   "Heavy",         // 0.5 adjacent
+		domain.DimTitleFit:   "Strong",        // 0.75 graded
 	}
 
 	wantDims := map[domain.Dimension]float64{
-		domain.DimLength: 1.0, domain.DimTopic: 1.0, domain.DimComplexity: 0.5,
+		domain.DimLength: 1.0, domain.DimTopic: 1.0, domain.DimHumorStyle: 1.0, domain.DimComplexity: 0.5,
 		domain.DimWordplay: 0.5, domain.DimTitleFit: 0.75,
 	}
 	for dim, want := range wantDims {
@@ -100,7 +110,7 @@ func TestWorkedExample_TrueFit375(t *testing.T) {
 	}
 
 	got := TrueFit(classification, profile)
-	const want = 3.75
+	const want = 4.75
 	if math.Abs(got-want) > 1e-9 {
 		t.Fatalf("TrueFit = %v, want %v", got, want)
 	}
@@ -112,12 +122,14 @@ func TestOppositeJoke_Zero(t *testing.T) {
 	profile := IdealProfile{
 		domain.DimLength:     "Short",
 		domain.DimTopic:      "Work",
+		domain.DimHumorStyle: "Observational",
 		domain.DimComplexity: "Expert",
 		domain.DimWordplay:   "None",
 	}
 	classification := Classification{
 		domain.DimLength:     "Long",     // Short↔Long → 0
 		domain.DimTopic:      "Politics", // categorical miss → 0
+		domain.DimHumorStyle: "Pun",      // categorical miss → 0
 		domain.DimComplexity: "Simple",   // Expert↔Simple → 0
 		domain.DimWordplay:   "Heavy",    // None↔Heavy → 0
 		domain.DimTitleFit:   "Mismatch", // graded 0
@@ -128,22 +140,24 @@ func TestOppositeJoke_Zero(t *testing.T) {
 	}
 }
 
-func TestPerfectMatch_TrueFit5(t *testing.T) {
+func TestPerfectMatch_TrueFit6(t *testing.T) {
 	t.Parallel()
 	profile := IdealProfile{
 		domain.DimLength:     "Medium",
 		domain.DimTopic:      "Work",
+		domain.DimHumorStyle: "Irony",
 		domain.DimComplexity: "Moderate",
 		domain.DimWordplay:   "Medium",
 	}
 	classification := Classification{
 		domain.DimLength:     "Medium",
 		domain.DimTopic:      "Work",
+		domain.DimHumorStyle: "Irony",
 		domain.DimComplexity: "Moderate",
 		domain.DimWordplay:   "Medium",
 		domain.DimTitleFit:   "Perfect",
 	}
-	if got := TrueFit(classification, profile); got != 5.0 {
-		t.Fatalf("perfect TrueFit = %v, want 5.0", got)
+	if got := TrueFit(classification, profile); got != 6.0 {
+		t.Fatalf("perfect TrueFit = %v, want 6.0", got)
 	}
 }

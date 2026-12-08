@@ -72,7 +72,7 @@ const (
 	ClassificationFailed ClassificationStatus = "FAILED"
 )
 
-// Dimension identifies one of the five judging dimensions.
+// Dimension identifies one of the six judging dimensions.
 type Dimension string
 
 const (
@@ -80,6 +80,8 @@ const (
 	DimLength Dimension = "LENGTH"
 	// DimTopic is the joke's subject matter.
 	DimTopic Dimension = "TOPIC"
+	// DimHumorStyle is the kind of humor the joke uses (pun, irony, ...).
+	DimHumorStyle Dimension = "HUMOR_STYLE"
 	// DimComplexity is how much thought the joke requires.
 	DimComplexity Dimension = "COMPLEXITY"
 	// DimWordplay is how much wordplay the joke uses.

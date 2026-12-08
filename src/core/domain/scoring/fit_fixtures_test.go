@@ -16,7 +16,7 @@ import (
 // byte-identical (config/fit-fixtures.json, checked by its
 // scripts/traits/traitCorpusParity.test.ts) and runs against its TypeScript
 // port of DimFit and TrueFit (config/fitFixtures.test.ts).
-const fitFixturesSHA256 = "ba5dc14e0603bf792af2a47f9cb9bd0c9651ac227cb3659098110b2c9b1fa6f9"
+const fitFixturesSHA256 = "e6d042e1d6a32142c5166e80deb15919234e1543bc3608b66e61aad8ad7386e9"
 
 type fitFixtures struct {
 	Ideals map[string]map[domain.Dimension]string `json:"ideals"`

@@ -1,65 +1,79 @@
 {
-  "about": "Shared scoring fixtures: the backend (src/core/domain/scoring/testdata/fit-fixtures.json, fit_fixtures_test.go) and the frontend (config/fit-fixtures.json, config/fitFixtures.test.ts) keep byte-identical copies and both assert every case. dim_fit lists all 5 dimensions; a TOPIC classification may hold two topics joined by \"|\"; a missing classification key is an empty category.",
+  "about": "Shared scoring fixtures: the backend (src/core/domain/scoring/testdata/fit-fixtures.json, fit_fixtures_test.go) and the frontend (config/fit-fixtures.json, config/fitFixtures.test.ts) keep byte-identical copies and both assert every case. dim_fit lists all 6 dimensions; a TOPIC classification may hold two topics joined by \"|\"; a missing classification key is an empty category.",
   "ideals": {
-    "pilot": {"LENGTH": "Medium", "TOPIC": "Work", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium"},
-    "far": {"LENGTH": "Short", "TOPIC": "Food", "COMPLEXITY": "Simple", "WORDPLAY": "Heavy"}
+    "pilot": {"LENGTH": "Medium", "TOPIC": "Work", "HUMOR_STYLE": "Observational", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium"},
+    "far": {"LENGTH": "Short", "TOPIC": "Food", "HUMOR_STYLE": "Pun", "COMPLEXITY": "Simple", "WORDPLAY": "Heavy"}
   },
   "cases": [
     {
       "name": "on the ideal everywhere, perfect title",
       "ideal": "pilot",
-      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
-      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 1},
-      "true_fit": 5
+      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "HUMOR_STYLE": "Observational", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
+      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "HUMOR_STYLE": 1, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 1},
+      "true_fit": 6
     },
     {
       "name": "on the ideal everywhere, the trait classifier's Strong title",
       "ideal": "pilot",
-      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Strong"},
-      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 0.75},
-      "true_fit": 4.75
+      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "HUMOR_STYLE": "Observational", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Strong"},
+      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "HUMOR_STYLE": 1, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 0.75},
+      "true_fit": 5.75
     },
     {
       "name": "every ordered scale one step off, moderate title",
       "ideal": "pilot",
-      "classification": {"LENGTH": "Short", "TOPIC": "Work", "COMPLEXITY": "Thoughtful", "WORDPLAY": "None", "TITLE_FIT": "Moderate"},
-      "dim_fit": {"LENGTH": 0.5, "TOPIC": 1, "COMPLEXITY": 0.5, "WORDPLAY": 0.5, "TITLE_FIT": 0.5},
-      "true_fit": 3
+      "classification": {"LENGTH": "Short", "TOPIC": "Work", "HUMOR_STYLE": "Observational", "COMPLEXITY": "Thoughtful", "WORDPLAY": "None", "TITLE_FIT": "Moderate"},
+      "dim_fit": {"LENGTH": 0.5, "TOPIC": 1, "HUMOR_STYLE": 1, "COMPLEXITY": 0.5, "WORDPLAY": 0.5, "TITLE_FIT": 0.5},
+      "true_fit": 4
     },
     {
       "name": "the pilot's ideal judged against a far ideal, weak title",
       "ideal": "far",
-      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Weak"},
-      "dim_fit": {"LENGTH": 0.5, "TOPIC": 0, "COMPLEXITY": 0.5, "WORDPLAY": 0.5, "TITLE_FIT": 0.25},
+      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "HUMOR_STYLE": "Observational", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Weak"},
+      "dim_fit": {"LENGTH": 0.5, "TOPIC": 0, "HUMOR_STYLE": 0, "COMPLEXITY": 0.5, "WORDPLAY": 0.5, "TITLE_FIT": 0.25},
       "true_fit": 1.75
     },
     {
       "name": "two steps off an ordered scale scores 0",
       "ideal": "pilot",
-      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "COMPLEXITY": "Expert", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
-      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "COMPLEXITY": 0, "WORDPLAY": 1, "TITLE_FIT": 1},
-      "true_fit": 4
+      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "HUMOR_STYLE": "Observational", "COMPLEXITY": "Expert", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
+      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "HUMOR_STYLE": 1, "COMPLEXITY": 0, "WORDPLAY": 1, "TITLE_FIT": 1},
+      "true_fit": 5
+    },
+    {
+      "name": "a different humor style scores 0 (no partial credit)",
+      "ideal": "pilot",
+      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "HUMOR_STYLE": "Irony", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
+      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "HUMOR_STYLE": 0, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 1},
+      "true_fit": 5
+    },
+    {
+      "name": "None of the above matches only an ideal of None of the above",
+      "ideal": "pilot",
+      "classification": {"LENGTH": "Medium", "TOPIC": "Work", "HUMOR_STYLE": "None of the above", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
+      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "HUMOR_STYLE": 0, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 1},
+      "true_fit": 5
     },
     {
       "name": "unknown and missing categories score 0",
       "ideal": "pilot",
-      "classification": {"LENGTH": "Medium", "TOPIC": "Weather", "WORDPLAY": "Medium", "TITLE_FIT": "Great"},
-      "dim_fit": {"LENGTH": 1, "TOPIC": 0, "COMPLEXITY": 0, "WORDPLAY": 1, "TITLE_FIT": 0},
+      "classification": {"LENGTH": "Medium", "TOPIC": "Weather", "HUMOR_STYLE": "Callback", "WORDPLAY": "Medium", "TITLE_FIT": "Great"},
+      "dim_fit": {"LENGTH": 1, "TOPIC": 0, "HUMOR_STYLE": 0, "COMPLEXITY": 0, "WORDPLAY": 1, "TITLE_FIT": 0},
       "true_fit": 2
     },
     {
       "name": "two topics, the ideal one second",
       "ideal": "pilot",
-      "classification": {"LENGTH": "Medium", "TOPIC": "Animals|Work", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
-      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 1},
-      "true_fit": 5
+      "classification": {"LENGTH": "Medium", "TOPIC": "Animals|Work", "HUMOR_STYLE": "Observational", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
+      "dim_fit": {"LENGTH": 1, "TOPIC": 1, "HUMOR_STYLE": 1, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 1},
+      "true_fit": 6
     },
     {
       "name": "two topics, neither the ideal",
       "ideal": "pilot",
-      "classification": {"LENGTH": "Medium", "TOPIC": "Animals|Food", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
-      "dim_fit": {"LENGTH": 1, "TOPIC": 0, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 1},
-      "true_fit": 4
+      "classification": {"LENGTH": "Medium", "TOPIC": "Animals|Food", "HUMOR_STYLE": "Observational", "COMPLEXITY": "Moderate", "WORDPLAY": "Medium", "TITLE_FIT": "Perfect"},
+      "dim_fit": {"LENGTH": 1, "TOPIC": 0, "HUMOR_STYLE": 1, "COMPLEXITY": 1, "WORDPLAY": 1, "TITLE_FIT": 1},
+      "true_fit": 5
     }
   ]
 }

@@ -2,7 +2,7 @@ package scoring
 
 import "jokefactory/src/core/domain"
 
-// Classification maps each of the five dimensions to the joke's category. Its
+// Classification maps each of the six dimensions to the joke's category. Its
 // Topic holds one or two topics (see JoinTopics).
 type Classification map[domain.Dimension]string
 
@@ -36,7 +36,7 @@ func DimFit(dim domain.Dimension, ideal, joke string) float64 {
 	}
 }
 
-// TrueFit sums dim_fit across all five dimensions. Range is [0, 5] when every
+// TrueFit sums dim_fit across all six dimensions. Range is [0, 6] when every
 // dimension has a valid classification entry.
 func TrueFit(classification Classification, profile IdealProfile) float64 {
 	var sum float64

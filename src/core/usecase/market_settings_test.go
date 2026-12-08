@@ -54,7 +54,7 @@ func TestConfigValidatesMarketSettings(t *testing.T) {
 		field  string
 		mutate func(*domain.RoundConfig)
 	}{
-		{"buy_threshold", func(c *domain.RoundConfig) { c.BuyThreshold = 5.01 }},
+		{"buy_threshold", func(c *domain.RoundConfig) { c.BuyThreshold = 6.01 }},
 		{"buy_threshold", func(c *domain.RoundConfig) { c.BuyThreshold = -0.5 }},
 		{"starting_balance", func(c *domain.RoundConfig) { c.StartingBalance = -1 }},
 		{"customers_per_minute_per_team", func(c *domain.RoundConfig) { c.CustomersPerMinutePerTeam = -1 }},
@@ -69,9 +69,9 @@ func TestConfigValidatesMarketSettings(t *testing.T) {
 		}
 	}
 	cfg := domain.DefaultRoundConfig()
-	cfg.BuyThreshold, cfg.StartingBalance, cfg.CustomersPerMinutePerTeam = 5, 0, 0
+	cfg.BuyThreshold, cfg.StartingBalance, cfg.CustomersPerMinutePerTeam = 6, 0, 0
 	if _, err := newTestInstructor(testutil.NewStore()).Config(context.Background(), 1, &cfg, nil); err != nil {
-		t.Fatalf("threshold 5, balance 0, window arrivals: %v", err)
+		t.Fatalf("threshold 6, balance 0, window arrivals: %v", err)
 	}
 }
 
@@ -147,7 +147,7 @@ func TestConfigUpgradesALegacyIdealProfile(t *testing.T) {
 	}
 	want := domain.IdealProfile{
 		domain.DimLength: "Medium", domain.DimTopic: "Work", domain.DimComplexity: "Simple",
-		domain.DimWordplay: "Medium",
+		domain.DimWordplay: "Medium", domain.DimHumorStyle: "Pun",
 	}
 	if len(res.IdealProfile) != len(want) {
 		t.Fatalf("stored %v; want %v", res.IdealProfile, want)

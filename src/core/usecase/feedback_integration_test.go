@@ -103,7 +103,7 @@ func TestFeedbackService(t *testing.T) {
 	// The newest joke misses everything and is classified off the ideal on every
 	// ordered scale, so each ordinal dimension it shows carries a direction.
 	cats = map[domain.Dimension]string{
-		domain.DimLength: "Long", domain.DimTopic: "Food", domain.DimComplexity: "Expert",
+		domain.DimLength: "Long", domain.DimTopic: "Food", domain.DimHumorStyle: "Pun", domain.DimComplexity: "Expert",
 		domain.DimWordplay: "None", domain.DimTitleFit: "Weak",
 	}
 	newestID := publishAndFit("Newest", allFail, false)

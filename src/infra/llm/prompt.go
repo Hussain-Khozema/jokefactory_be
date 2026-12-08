@@ -16,7 +16,16 @@ from its title and text only. Do not invent categories. Respond ONLY with JSON m
 
 "topics": the subject or subjects the joke is about, most fitting first. Give one topic, or two when
 the joke is clearly about both (a dog at the office: Animals and Work). Never more than two.
-"complexity", "wordplay" and "title_fit": choose EXACTLY ONE category from the allowed list.
+"humor_style", "complexity", "wordplay" and "title_fit": choose EXACTLY ONE category from the allowed list.
+Judge "humor_style" by the main thing that makes the joke funny:
+  Pun: a play on a word's double meaning or sound.
+  Observational: a recognizable truth about everyday life ("ever notice how...").
+  Irony: saying the opposite of what is meant, or an outcome opposite to what you would expect.
+  Absurdity: deliberately ridiculous or surreal logic.
+  Exaggeration: something stretched far past reality.
+  Self-deprecating: the teller is the butt of the joke.
+  Anti-joke: sets up a punchline, then gives a flat, literal answer instead.
+  None of the above: none of these styles fits.
 Judge "wordplay" as None (no play on words), Medium (one pun or double meaning that supports the
 joke) or Heavy (the joke rests on puns or word tricks).
 Judge "title_fit" by how well the title names what the joke is about:
@@ -41,6 +50,7 @@ with its own punchline, count separately.`
 // names. Topic is answered as a list under topicsKey.
 var jsonKey = map[domain.Dimension]string{
 	domain.DimTopic:      "topic",
+	domain.DimHumorStyle: "humor_style",
 	domain.DimComplexity: "complexity",
 	domain.DimWordplay:   "wordplay",
 	domain.DimTitleFit:   "title_fit",

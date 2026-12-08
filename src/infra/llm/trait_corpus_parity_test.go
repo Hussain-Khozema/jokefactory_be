@@ -12,7 +12,7 @@ import (
 // the file (scripts/traits/generate-trait-corpus.mts) and pins the same hash in
 // scripts/traits/traitCorpusParity.test.ts; after regenerating, copy the file
 // here and update both constants.
-const traitCorpusSHA256 = "5283167aa1305bc9b58ce84ebf591b836e28d3ce100cb1de4347e9fe1810c4a3"
+const traitCorpusSHA256 = "4c62fd1c9065d7ffc97efc8566d3a1e2150e19eac2aa27fc4f4f2b4353072b74"
 
 func TestTraitCorpusIsTheVersionedCopy(t *testing.T) {
 	sum := sha256.Sum256(traitCorpusJSON)

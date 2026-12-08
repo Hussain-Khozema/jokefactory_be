@@ -92,7 +92,7 @@ func TestTraitClassifierFallsBackToHashForOtherText(t *testing.T) {
 }
 
 func TestTraitClassifierRefusesABadCorpus(t *testing.T) {
-	good := `{"id":"T1","title":"t","text":"one two three four five six seven","traits":{"LENGTH":"Short","TOPIC":"Work","COMPLEXITY":"Simple","WORDPLAY":"None"}}`
+	good := `{"id":"T1","title":"t","text":"one two three four five six seven","traits":{"LENGTH":"Short","TOPIC":"Work","HUMOR_STYLE":"Pun","COMPLEXITY":"Simple","WORDPLAY":"None"}}`
 	if _, err := newTraitClassifier([]byte(`{"version":1,"seed":"s","jokes":[` + good + `]}`)); err != nil {
 		t.Fatalf("a good one-joke corpus: %v", err)
 	}

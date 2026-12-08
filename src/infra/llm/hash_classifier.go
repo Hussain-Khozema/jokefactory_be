@@ -16,14 +16,15 @@ import (
 var PilotIdeal = domain.IdealProfile{
 	domain.DimLength:     scoring.LengthMedium,
 	domain.DimTopic:      "Work",
+	domain.DimHumorStyle: "Observational",
 	domain.DimComplexity: "Moderate",
 	domain.DimWordplay:   "Medium",
 }
 
 // The hidden quality of a joke is drawn uniformly from [hashQualityMin,
 // hashQualityMax]. Over the frontend's 60-joke corpus the fit spreads from ~1
-// to 5 of 5 and about half the jokes clear the AI customers' default buy bar
-// of 3.5; see TestHashClassifierSpreadsCorpusFit.
+// to 6 of 6 and about 2 in 5 jokes clear the AI customers' default buy bar
+// of 4; see TestHashClassifierSpreadsCorpusFit.
 const (
 	hashQualityMin = 0.05
 	hashQualityMax = 0.70
