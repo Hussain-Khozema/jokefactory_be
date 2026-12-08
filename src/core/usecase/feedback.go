@@ -24,10 +24,28 @@ const (
 	HintHigher = "HIGHER"
 )
 
-// JokeFeedback is the privacy-safe per-joke feedback projection.
-// It never includes dim_fit values, categories, or the ideal profile. For a
-// missed dimension on an ordered scale it may carry a direction (ImproveHints):
-// which way to move, never how far.
+// DimensionResult is how a sold joke did on one dimension: the category the
+// grader gave it (its level, e.g. "Animals" for Topic; a joke may hold two
+// topics, "Animals|Work") and whether it landed (dim_fit at or above the
+// round's feedback pass threshold). It never carries dim_fit itself.
+type DimensionResult struct {
+	Dimension string
+	Category  string
+	Landed    bool
+}
+
+// JokeFeedback is one released joke on a team's feedback panel, newest first.
+//
+// Every joke carries its title and how many customers bought it (SoldCount).
+// A joke that sold also carries Dimensions: every dimension, in
+// scoring.AllDimensions order, with its level and whether it landed. That is
+// what the course asks Marketing to see: the full picture for what sold,
+// nothing for what did not. It never includes dim_fit values or the ideal
+// profile, though a landed level does say what the customers want.
+//
+// GoodDimensions, ImproveDimensions and ImproveHints are the earlier curated
+// signal (up to 2 landed and 3 missed, with a direction on ordered scales),
+// kept for the bot players that learn from it.
 type JokeFeedback struct {
 	JokeID            int64
 	JokeTitle         string
@@ -38,6 +56,10 @@ type JokeFeedback struct {
 	// JokeCount above 1 means Marketing released several jokes as one: no
 	// customer buys it, whatever its dimensions say.
 	JokeCount int
+	// SoldCount is how many times the joke sold this round, returns included.
+	SoldCount int
+	// Dimensions is every dimension's level and result; empty unless it sold.
+	Dimensions []DimensionResult
 }
 
 // FeedbackService builds curated Good/Improve dimension signals for a team.
@@ -50,7 +72,7 @@ func NewFeedbackService(repo ports.Store, log *slog.Logger) *FeedbackService {
 	return &FeedbackService{repo: repo, log: log}
 }
 
-// Get returns the latest feedback_joke_count published jokes for the caller's team.
+// Get returns every published joke of the caller's team, newest first.
 func (s *FeedbackService) Get(ctx context.Context, roundID, teamID, userID int64) ([]JokeFeedback, error) {
 	user, err := s.repo.GetUserByID(ctx, userID)
 	if err != nil {
@@ -71,7 +93,8 @@ func (s *FeedbackService) Get(ctx context.Context, roundID, teamID, userID int64
 		return nil, domain.NewConflictError("round not active")
 	}
 
-	rows, err := s.repo.ListTeamFeedbackJokes(ctx, roundID, teamID, round.FeedbackJokeCount)
+	// Every released joke: Marketing scrolls back through all of them.
+	rows, err := s.repo.ListTeamFeedbackJokes(ctx, roundID, teamID, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -100,9 +123,30 @@ func (s *FeedbackService) Get(ctx context.Context, roundID, teamID, userID int64
 			ImproveDimensions: improve,
 			ImproveHints:      hints,
 			JokeCount:         max(row.JokeCount, 1),
+			SoldCount:         row.SoldCount,
+			Dimensions:        dimensionResults(row, round.FeedbackPassThreshold),
 		})
 	}
 	return out, nil
+}
+
+// dimensionResults lists every dimension's level and result for a joke that
+// sold, in scoring.AllDimensions order; a joke that never sold gets none.
+// A dimension the grader has not filled is left out rather than guessed.
+func dimensionResults(row ports.FeedbackJokeRow, threshold float64) []DimensionResult {
+	out := []DimensionResult{}
+	if row.SoldCount <= 0 {
+		return out
+	}
+	for _, dim := range scoring.AllDimensions {
+		fit, ok := row.DimFits[dim]
+		cat := row.Categories[dim]
+		if !ok || cat == "" {
+			continue
+		}
+		out = append(out, DimensionResult{Dimension: string(dim), Category: cat, Landed: fit >= threshold})
+	}
+	return out
 }
 
 // FeedbackStart picks where a joke's walk through the dimensions begins.
