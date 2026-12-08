@@ -67,8 +67,8 @@ type FeedbackJoke struct {
 	JokeCount int `json:"joke_count"`
 	// SoldCount is how many customers bought the joke.
 	SoldCount int `json:"sold_count"`
-	// Dimensions is, for a joke that sold, every dimension's level (category)
-	// and whether it landed; [] for a joke that never sold.
+	// Dimensions is, for every released joke, each dimension's level (category)
+	// and whether it landed, sold or not; [] until the joke is classified.
 	Dimensions []FeedbackDimension `json:"dimensions"`
 }
 

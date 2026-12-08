@@ -37,11 +37,11 @@ type DimensionResult struct {
 // JokeFeedback is one released joke on a team's feedback panel, newest first.
 //
 // Every joke carries its title and how many customers bought it (SoldCount).
-// A joke that sold also carries Dimensions: every dimension, in
-// scoring.AllDimensions order, with its level and whether it landed. That is
-// what the course asks Marketing to see: the full picture for what sold,
-// nothing for what did not. It never includes dim_fit values or the ideal
-// profile, though a landed level does say what the customers want.
+// Every classified joke, sold or not, also carries Dimensions: every
+// dimension, in scoring.AllDimensions order, with its level and whether it
+// landed. Marketing's screen shows the missed ones, so a team sees why a
+// joke did not sell. It never includes dim_fit values or the ideal profile,
+// though a landed level does say what the customers want.
 //
 // GoodDimensions, ImproveDimensions and ImproveHints are the earlier curated
 // signal (up to 2 landed and 3 missed, with a direction on ordered scales),
@@ -58,7 +58,8 @@ type JokeFeedback struct {
 	JokeCount int
 	// SoldCount is how many times the joke sold this round, returns included.
 	SoldCount int
-	// Dimensions is every dimension's level and result; empty unless it sold.
+	// Dimensions is every dimension's level and result; empty until the joke
+	// is classified.
 	Dimensions []DimensionResult
 }
 
@@ -130,14 +131,11 @@ func (s *FeedbackService) Get(ctx context.Context, roundID, teamID, userID int64
 	return out, nil
 }
 
-// dimensionResults lists every dimension's level and result for a joke that
-// sold, in scoring.AllDimensions order; a joke that never sold gets none.
-// A dimension the grader has not filled is left out rather than guessed.
+// dimensionResults lists every dimension's level and result for a released
+// joke, sold or not, in scoring.AllDimensions order. A dimension the grader
+// has not filled is left out rather than guessed.
 func dimensionResults(row ports.FeedbackJokeRow, threshold float64) []DimensionResult {
 	out := []DimensionResult{}
-	if row.SoldCount <= 0 {
-		return out
-	}
 	for _, dim := range scoring.AllDimensions {
 		fit, ok := row.DimFits[dim]
 		cat := row.Categories[dim]

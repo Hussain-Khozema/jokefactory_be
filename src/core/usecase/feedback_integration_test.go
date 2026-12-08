@@ -129,10 +129,15 @@ func TestFeedbackService(t *testing.T) {
 	if !items[1].WasBought || items[1].SoldCount != 1 {
 		t.Fatalf("Corporate Comedy: was_bought %v sold %d, want true and 1", items[1].WasBought, items[1].SoldCount)
 	}
-	// Only the joke that sold shows its dimensions: all six, in rubric order,
-	// each with its level and whether it landed.
-	if len(items[0].Dimensions) != 0 || len(items[2].Dimensions) != 0 {
-		t.Fatalf("unsold jokes show dimensions: %v / %v", items[0].Dimensions, items[2].Dimensions)
+	// Every released joke shows its dimensions, sold or not: all six, in
+	// rubric order, each with its level and whether it landed.
+	if len(items[0].Dimensions) != 6 {
+		t.Fatalf("unsold newest joke dimensions = %+v, want all six", items[0].Dimensions)
+	}
+	for _, d := range items[0].Dimensions {
+		if d.Landed || d.Category == "" {
+			t.Fatalf("the newest joke misses everything and shows each level: %+v", items[0].Dimensions)
+		}
 	}
 	wantDims := []usecase.DimensionResult{
 		{Dimension: "LENGTH", Category: "Medium", Landed: false},
