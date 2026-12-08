@@ -138,18 +138,23 @@ func (r *Repositories) ListTeamFeedbackJokes(ctx context.Context, roundID, teamI
 		lim = limit
 	}
 	rows, err := r.pg.Pool.Query(ctx, `
-		WITH latest AS (
+		WITH sales AS (
+			-- One pass over the team's sale events (idx_purchase_events_round_team_created),
+			-- not one lookup per joke: the panel lists every published joke.
+			SELECT e.joke_id, COUNT(*)::int AS sold_count
+			FROM purchase_events e
+			WHERE e.round_id = $1 AND e.team_id = $2 AND e.delta = 1
+			GROUP BY e.joke_id
+		), latest AS (
 			SELECT j.joke_id, j.joke_title, j.published_at,
 			       (
 			         SELECT COUNT(*)::int FROM purchases p
 			         WHERE p.joke_id = j.joke_id AND p.round_id = $1
 			       ) AS held_count,
-			       (
-			         SELECT COUNT(*)::int FROM purchase_events e
-			         WHERE e.joke_id = j.joke_id AND e.round_id = $1 AND e.delta = 1
-			       ) AS sold_count
+			       COALESCE(s.sold_count, 0) AS sold_count
 			FROM jokes j
 			JOIN batches b ON b.batch_id = j.batch_id
+			LEFT JOIN sales s ON s.joke_id = j.joke_id
 			WHERE b.round_id = $1
 			  AND b.team_id = $2
 			  AND j.publish_status = 'PUBLISHED'
