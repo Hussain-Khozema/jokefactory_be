@@ -44,6 +44,10 @@ func (h *FeedbackHandler) Get(c *gin.Context) {
 
 	jokes := make([]dto.FeedbackJoke, 0, len(items))
 	for _, item := range items {
+		dims := make([]dto.FeedbackDimension, 0, len(item.Dimensions))
+		for _, d := range item.Dimensions {
+			dims = append(dims, dto.FeedbackDimension{Dimension: d.Dimension, Category: d.Category, Landed: d.Landed})
+		}
 		jokes = append(jokes, dto.FeedbackJoke{
 			JokeID:            item.JokeID,
 			JokeTitle:         item.JokeTitle,
@@ -52,6 +56,8 @@ func (h *FeedbackHandler) Get(c *gin.Context) {
 			ImproveDimensions: item.ImproveDimensions,
 			ImproveHints:      item.ImproveHints,
 			JokeCount:         item.JokeCount,
+			SoldCount:         item.SoldCount,
+			Dimensions:        dims,
 		})
 	}
 	response.OK(c, gin.H{"jokes": jokes})

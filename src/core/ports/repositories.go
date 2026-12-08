@@ -274,6 +274,10 @@ type FeedbackJokeRow struct {
 	Categories map[domain.Dimension]string
 	// JokeCount is how many jokes the text holds (1 until it is classified).
 	JokeCount int
+	// SoldCount is how many times the joke sold this round: every buy in the
+	// append-only purchase_events log, so a joke a customer later returned
+	// still counts. WasBought is whether a customer holds it right now.
+	SoldCount int
 }
 
 type StatsRepository interface {
@@ -281,7 +285,8 @@ type StatsRepository interface {
 	GetLobby(ctx context.Context, roundID int64) (*LobbySnapshot, error)
 	GetRoundStatsV2(ctx context.Context, roundID int64) (*RoundStats, error)
 	// ListTeamFeedbackJokes returns the latest limit published jokes for a team
-	// (newest first), each with dim_fits and whether any AI customer bought it.
+	// (newest first), each with dim_fits, categories, whether any AI customer
+	// bought it and how many hold it. A limit of 0 or less returns them all.
 	ListTeamFeedbackJokes(ctx context.Context, roundID, teamID int64, limit int) ([]FeedbackJokeRow, error)
 	// Lean variants compute shipping, storage and hosting fees at read time and fold
 	// them into profit. The Classic queries above are not touched.

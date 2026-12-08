@@ -1237,9 +1237,6 @@ func (st *Store) GetRoundStatsV2(ctx context.Context, roundID int64) (*ports.Rou
 }
 
 func (st *Store) ListTeamFeedbackJokes(_ context.Context, roundID, teamID int64, limit int) ([]ports.FeedbackJokeRow, error) {
-	if limit <= 0 {
-		return nil, nil
-	}
 	type candidate struct {
 		joke      domain.Joke
 		published time.Time
@@ -1262,14 +1259,20 @@ func (st *Store) ListTeamFeedbackJokes(_ context.Context, roundID, teamID int64,
 		}
 		return cands[i].joke.ID > cands[j].joke.ID
 	})
-	if len(cands) > limit {
+	if limit > 0 && len(cands) > limit {
 		cands = cands[:limit]
 	}
 
-	bought := make(map[int64]bool)
+	held := make(map[int64]int)
 	for _, p := range st.Purchases {
 		if p.RoundID == roundID {
-			bought[p.JokeID] = true
+			held[p.JokeID]++
+		}
+	}
+	sold := make(map[int64]int)
+	for _, e := range st.PurchaseEvents {
+		if e.RoundID == roundID && e.Delta == 1 {
+			sold[e.JokeID]++
 		}
 	}
 
@@ -1296,7 +1299,8 @@ func (st *Store) ListTeamFeedbackJokes(_ context.Context, roundID, teamID int64,
 		out = append(out, ports.FeedbackJokeRow{
 			JokeID:     c.joke.ID,
 			JokeTitle:  title,
-			WasBought:  bought[c.joke.ID],
+			WasBought:  held[c.joke.ID] > 0,
+			SoldCount:  sold[c.joke.ID],
 			DimFits:    fits,
 			Categories: cats,
 			JokeCount:  count,

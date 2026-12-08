@@ -101,4 +101,34 @@ func TestFeedbackCategoriesIntegration(t *testing.T) {
 	if r.Categories[domain.DimLength] != "Long" || r.Categories[domain.DimTopic] != "Food" || len(r.Categories) != 2 {
 		t.Fatalf("categories = %v; want LENGTH=Long, TOPIC=Food", r.Categories)
 	}
+	if r.SoldCount != 0 || r.WasBought {
+		t.Fatalf("sold %d, was_bought %v; want an unsold joke", r.SoldCount, r.WasBought)
+	}
+
+	// A limit of 0 lists every published joke: Marketing's panel shows them all.
+	all, err := repo.ListTeamFeedbackJokes(ctx, roundID, teamID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 1 || all[0].JokeID != jokeID {
+		t.Fatalf("limit 0: rows = %+v; want the one joke %d", all, jokeID)
+	}
+
+	// A customer buys the joke, then returns it: the purchases row is gone but
+	// the log keeps the +1. It sold once and has no buyer now.
+	custID := mustID(`
+		INSERT INTO ai_customers (round_id, personal_threshold, starting_budget, remaining_budget)
+		VALUES ($1, 1, 5, 5) RETURNING ai_customer_id`, roundID)
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO purchase_events (round_id, ai_customer_id, joke_id, team_id, delta, price)
+		VALUES ($1, $2, $3, $4, 1, 1), ($1, $2, $3, $4, -1, 1)`, roundID, custID, jokeID, teamID); err != nil {
+		t.Fatal(err)
+	}
+	returned, err := repo.ListTeamFeedbackJokes(ctx, roundID, teamID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if returned[0].SoldCount != 1 || returned[0].WasBought {
+		t.Fatalf("returned joke: sold %d, was_bought %v; want 1 and false", returned[0].SoldCount, returned[0].WasBought)
+	}
 }

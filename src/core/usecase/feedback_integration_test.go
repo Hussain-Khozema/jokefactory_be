@@ -96,8 +96,14 @@ func TestFeedbackService(t *testing.T) {
 	mixed[domain.DimTopic] = 0
 	mixed[domain.DimComplexity] = 0
 
-	_ = publishAndFit("Older Joke", mixed, false)
+	olderID := publishAndFit("Older Joke", mixed, false)
 	time.Sleep(2 * time.Millisecond)
+	// The joke that sells is classified on the ideal everywhere, so it shows its
+	// levels but no direction hints.
+	cats = map[domain.Dimension]string{
+		domain.DimLength: "Medium", domain.DimTopic: "Animals|Work", domain.DimHumorStyle: "Observational",
+		domain.DimComplexity: "Moderate", domain.DimWordplay: "Medium", domain.DimTitleFit: "Strong",
+	}
 	newerID := publishAndFit("Corporate Comedy", mixed, true)
 	time.Sleep(2 * time.Millisecond)
 	// The newest joke misses everything and is classified off the ideal on every
@@ -112,14 +118,32 @@ func TestFeedbackService(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 2 {
-		t.Fatalf("len(items) = %d, want 2", len(items))
+	// Every released joke, newest first: feedback_joke_count no longer caps it.
+	if len(items) != 3 {
+		t.Fatalf("len(items) = %d, want all 3 released jokes", len(items))
 	}
-	if items[0].JokeID != newestID || items[1].JokeID != newerID {
-		t.Fatalf("order = [%d,%d], want [%d,%d]", items[0].JokeID, items[1].JokeID, newestID, newerID)
+	if items[0].JokeID != newestID || items[1].JokeID != newerID || items[2].JokeID != olderID {
+		t.Fatalf("order = [%d,%d,%d], want [%d,%d,%d]",
+			items[0].JokeID, items[1].JokeID, items[2].JokeID, newestID, newerID, olderID)
 	}
-	if !items[1].WasBought {
-		t.Fatal("Corporate Comedy should be was_bought=true")
+	if !items[1].WasBought || items[1].SoldCount != 1 {
+		t.Fatalf("Corporate Comedy: was_bought %v sold %d, want true and 1", items[1].WasBought, items[1].SoldCount)
+	}
+	// Only the joke that sold shows its dimensions: all six, in rubric order,
+	// each with its level and whether it landed.
+	if len(items[0].Dimensions) != 0 || len(items[2].Dimensions) != 0 {
+		t.Fatalf("unsold jokes show dimensions: %v / %v", items[0].Dimensions, items[2].Dimensions)
+	}
+	wantDims := []usecase.DimensionResult{
+		{Dimension: "LENGTH", Category: "Medium", Landed: false},
+		{Dimension: "TOPIC", Category: "Animals|Work", Landed: false},
+		{Dimension: "HUMOR_STYLE", Category: "Observational", Landed: true},
+		{Dimension: "COMPLEXITY", Category: "Moderate", Landed: false},
+		{Dimension: "WORDPLAY", Category: "Medium", Landed: true},
+		{Dimension: "TITLE_FIT", Category: "Strong", Landed: true},
+	}
+	if !reflect.DeepEqual(items[1].Dimensions, wantDims) {
+		t.Fatalf("sold joke dimensions = %+v, want %+v", items[1].Dimensions, wantDims)
 	}
 	// Each joke walks the dimensions from its own starting point (jokeID mod the dimension count).
 	wantGood, wantImprove := usecase.SelectFeedbackDimensionsFrom(mixed, 0.75, usecase.FeedbackStart(newerID))
@@ -141,9 +165,9 @@ func TestFeedbackService(t *testing.T) {
 			t.Fatalf("good %s is a failed dimension", d)
 		}
 	}
-	// No categories were stored for these jokes, so no direction hints.
+	// Its categories sit on the ideal, so it carries no direction hints.
 	if len(items[1].ImproveHints) != 0 {
-		t.Fatalf("hints without categories: %v", items[1].ImproveHints)
+		t.Fatalf("hints on the ideal: %v", items[1].ImproveHints)
 	}
 	wantHint := map[string]string{
 		"LENGTH": usecase.HintLower, "COMPLEXITY": usecase.HintLower, "WORDPLAY": usecase.HintHigher,
@@ -155,6 +179,22 @@ func TestFeedbackService(t *testing.T) {
 		if got := items[0].ImproveHints[d]; got != wantHint[d] {
 			t.Fatalf("hint for %s = %q, want %q (hints %v)", d, got, wantHint[d], items[0].ImproveHints)
 		}
+	}
+
+	// A customer returns the joke that sold. It no longer has a buyer, but it
+	// sold once, so it keeps its sale count and its six levels.
+	for id, p := range store.Purchases {
+		if p.JokeID == newerID {
+			delete(store.Purchases, id)
+		}
+	}
+	items, err = feedback.Get(ctx, 1, *jm.TeamID, mkt.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items[1].WasBought || items[1].SoldCount != 1 || len(items[1].Dimensions) != 6 {
+		t.Fatalf("returned joke: was_bought %v sold %d dims %d, want false, 1, 6",
+			items[1].WasBought, items[1].SoldCount, len(items[1].Dimensions))
 	}
 
 	if _, err := feedback.Get(ctx, 1, *jm.TeamID, jm.ID); err != nil {

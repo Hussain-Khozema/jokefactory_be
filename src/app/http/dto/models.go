@@ -65,6 +65,19 @@ type FeedbackJoke struct {
 	// JokeCount is how many separate jokes the classifier found in the text.
 	// Above 1, Marketing released several jokes as one and no customer buys it.
 	JokeCount int `json:"joke_count"`
+	// SoldCount is how many customers bought the joke.
+	SoldCount int `json:"sold_count"`
+	// Dimensions is, for a joke that sold, every dimension's level (category)
+	// and whether it landed; [] for a joke that never sold.
+	Dimensions []FeedbackDimension `json:"dimensions"`
+}
+
+// FeedbackDimension is one dimension of a sold joke on GET .../feedback.
+type FeedbackDimension struct {
+	Dimension string `json:"dimension"`
+	// Category is the joke's level on it; Topic may hold two, joined by "|".
+	Category string `json:"category"`
+	Landed   bool   `json:"landed"`
 }
 
 // ConfigRequest updates round configuration (instructor).
