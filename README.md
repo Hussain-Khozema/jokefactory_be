@@ -250,7 +250,7 @@ Rollback: `make migrate-down` once (0011) and redeploy the previous images. It r
 
 ### Deploying the full Marketing feedback (no migration)
 
-`GET /v1/rounds/{rid}/teams/{tid}/feedback` now lists every published joke of the team, newest first (`feedback_joke_count` no longer caps it), and each joke carries `sold_count` and `dimensions`. `sold_count` counts every sale this round from `purchase_events`, including a sale a customer later swapped away. For a joke that sold, `dimensions` holds every dimension's `category` (its level; Topic may be `Animals|Work`) and whether it `landed` (dim_fit at or above `feedback_pass_threshold`); it is `[]` for a joke that never sold. `good_dimensions`, `improve_dimensions` and `improve_hints` are unchanged, for the bot players.
+`GET /v1/rounds/{rid}/teams/{tid}/feedback` now lists every published joke of the team, newest first (`feedback_joke_count` no longer caps it), and each joke carries `sold_count` and `dimensions`. `sold_count` counts every sale this round from `purchase_events`, including a sale a customer later swapped away. For every released joke, sold or not, `dimensions` holds every dimension's `category` (its level; Topic may be `Animals|Work`) and whether it `landed` (dim_fit at or above `feedback_pass_threshold`); it is `[]` until the joke is classified. Marketing's screen shows only the missed ones. `good_dimensions`, `improve_dimensions` and `improve_hints` are unchanged, for the bot players.
 
 1. Deploy the backend, then the frontend. The new fields are additive: an old frontend ignores them, and the new frontend reads their absence as an older backend.
 
