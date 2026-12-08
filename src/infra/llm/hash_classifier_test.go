@@ -80,8 +80,8 @@ func TestHashClassifierSpreadsCorpusFit(t *testing.T) {
 	}
 
 	profile := scoring.IdealProfile(PilotIdeal)
-	hist := make([]int, 6)
-	clears, hi, lo := 0, 0.0, 5.0
+	hist := make([]int, int(scoring.MaxFit())+1)
+	clears, hi, lo := 0, 0.0, scoring.MaxFit()
 	for i, r := range out {
 		cls := scoring.Classification{domain.DimLength: scoring.ClassifyLength(in[i].Text)}
 		for dim, cat := range r.Categories {

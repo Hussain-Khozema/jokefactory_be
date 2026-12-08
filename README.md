@@ -37,7 +37,7 @@ src/
 1. Students join; instructor assigns JM + Marketing per team and configures the round (including hidden `ideal_profile`).
 2. Instructor starts the round. In the default Lean market, 2 AI customers per staffed team arrive every minute until the instructor ends the round; each shops once (personal buy threshold, $5 budget) and leaves.
 3. JM submits batches; Marketing claims, titles, publishes/discards.
-4. Published batches are classified asynchronously on five dimensions (Length in code; Topic, up to two per joke, Complexity, Wordplay and Title Fit by the LLM). The LLM also counts the jokes in each text: a text holding several jokes never sells.
+4. Published batches are classified asynchronously on six dimensions (Length in code; Topic, up to two per joke, Humor Style, Complexity, Wordplay and Title Fit by the LLM). The LLM also counts the jokes in each text: a text holding several jokes never sells.
 5. Fit is materialized; AI customers buy/swap against `true_fit`.
 6. Teams poll feedback (1 dimension done well, 2 to improve) and summary (balance = $20 starting balance + profit); instructor polls leaderboard stats.
 
@@ -237,6 +237,16 @@ Timeliness is dropped (the model cannot know recent news), so a joke scores 0–
 3. Press **Reset Game** before the next class.
 
 Rollback: `make migrate-down` once (0010) and redeploy the previous images. Timeliness ideals are not restored; set the ideal profiles again.
+
+### Deploying Humor Style as the sixth dimension (migration 0011)
+
+Humor Style comes back as a categorical dimension: Pun, Observational, Irony, Absurdity, Exaggeration, Self-deprecating, Anti-joke, None of the above (Callback is gone, since each joke is judged on its own). A joke scores 0–6 and the default buy threshold is 4 of 6. The default Humor Style ideal is Observational.
+
+1. Migrate first: `DB_DSN=<DSN> make migrate-up`, then `make migrate-status` and confirm 0011 is Applied. It gives rounds not yet ended a Humor Style ideal of Observational and moves their threshold from 3.5 to 4.
+2. Deploy the backend, then the frontend straight after. An old frontend's four-key ideal profile is still accepted (Humor Style filled in as Observational, and a warning logged).
+3. Press **Reset Game** before the next class.
+
+Rollback: `make migrate-down` once (0011) and redeploy the previous images. It removes Humor Style ideals and classifications and moves open rounds back from 4 to 3.5.
 
 ## Make targets
 

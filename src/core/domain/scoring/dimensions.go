@@ -28,10 +28,11 @@ type DimensionSpec struct {
 	HasIdeal bool
 }
 
-// AllDimensions is the fixed order used when summing true_fit (0–5).
+// AllDimensions is the fixed order used when summing true_fit (0–6).
 var AllDimensions = []domain.Dimension{
 	domain.DimLength,
 	domain.DimTopic,
+	domain.DimHumorStyle,
 	domain.DimComplexity,
 	domain.DimWordplay,
 	domain.DimTitleFit,
@@ -56,6 +57,15 @@ var Specs = map[domain.Dimension]DimensionSpec{
 		},
 		HasIdeal: true,
 	},
+	domain.DimHumorStyle: {
+		Dimension: domain.DimHumorStyle,
+		Scoring:   Categorical,
+		Categories: []string{
+			"Pun", "Observational", "Irony", "Absurdity", "Exaggeration",
+			"Self-deprecating", "Anti-joke", HumorStyleNone,
+		},
+		HasIdeal: true,
+	},
 	domain.DimComplexity: {
 		Dimension:  domain.DimComplexity,
 		Scoring:    Ordinal,
@@ -75,6 +85,10 @@ var Specs = map[domain.Dimension]DimensionSpec{
 		HasIdeal:   false,
 	},
 }
+
+// HumorStyleNone is the Humor Style catch-all, for a joke that fits none of
+// the named styles.
+const HumorStyleNone = "None of the above"
 
 // IdealDimensions are the dimensions that have an instructor ideal selector
 // (excludes Title Fit).

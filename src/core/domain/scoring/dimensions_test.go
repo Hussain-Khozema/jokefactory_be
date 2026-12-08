@@ -9,8 +9,8 @@ import (
 func TestIdealDimensions_ExcludesTitleFit(t *testing.T) {
 	t.Parallel()
 	dims := IdealDimensions()
-	if len(dims) != 4 {
-		t.Fatalf("IdealDimensions len = %d, want 4", len(dims))
+	if len(dims) != 5 {
+		t.Fatalf("IdealDimensions len = %d, want 5", len(dims))
 	}
 	for _, d := range dims {
 		if d == domain.DimTitleFit {
@@ -39,6 +39,12 @@ func TestIsValidCategory(t *testing.T) {
 	if IsValidCategory(domain.DimWordplay, "Light") {
 		t.Fatal("Light was dropped from Wordplay")
 	}
+	if !IsValidCategory(domain.DimHumorStyle, "None of the above") {
+		t.Fatal("None of the above is the Humor Style catch-all")
+	}
+	if IsValidCategory(domain.DimHumorStyle, "Callback") {
+		t.Fatal("Callback was dropped from Humor Style")
+	}
 }
 
 func TestValidateIdealProfile(t *testing.T) {
@@ -46,6 +52,7 @@ func TestValidateIdealProfile(t *testing.T) {
 	good := domain.IdealProfile{
 		domain.DimLength:     LengthMedium,
 		domain.DimTopic:      "Work",
+		domain.DimHumorStyle: "Observational",
 		domain.DimComplexity: "Moderate",
 		domain.DimWordplay:   "Medium",
 	}
@@ -71,7 +78,7 @@ func TestValidateIdealProfile(t *testing.T) {
 	for k, v := range good {
 		dropped[k] = v
 	}
-	dropped[domain.Dimension("HUMOR_STYLE")] = "Pun"
+	dropped[domain.Dimension("TIMELINESS")] = "Timeless"
 	if err := ValidateIdealProfile(dropped); err == nil {
 		t.Fatal("expected error for a dimension the rubric no longer has")
 	}
@@ -79,8 +86,8 @@ func TestValidateIdealProfile(t *testing.T) {
 
 func TestAllDimensionsHaveSpecs(t *testing.T) {
 	t.Parallel()
-	if len(AllDimensions) != 5 {
-		t.Fatalf("AllDimensions len = %d, want 5", len(AllDimensions))
+	if len(AllDimensions) != 6 {
+		t.Fatalf("AllDimensions len = %d, want 6", len(AllDimensions))
 	}
 	for _, d := range AllDimensions {
 		spec, ok := Specs[d]

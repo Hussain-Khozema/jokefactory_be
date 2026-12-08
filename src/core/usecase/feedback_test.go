@@ -15,6 +15,7 @@ func TestSelectFeedbackDimensionsPreferImprove(t *testing.T) {
 	}
 	fits[domain.DimLength] = 0
 	fits[domain.DimTopic] = 0
+	fits[domain.DimHumorStyle] = 0
 	fits[domain.DimComplexity] = 0
 
 	good, improve := SelectFeedbackDimensions(fits, 0.75)
@@ -50,7 +51,7 @@ func TestSelectFeedbackDimensionsBackfillPassWhenFewFails(t *testing.T) {
 	if !reflect.DeepEqual(improve, []string{"LENGTH"}) {
 		t.Fatalf("improve = %v", improve)
 	}
-	wantGood := []string{"TOPIC", "COMPLEXITY"}
+	wantGood := []string{"TOPIC", "HUMOR_STYLE"}
 	if !reflect.DeepEqual(good, wantGood) {
 		t.Fatalf("good = %v, want %v", good, wantGood)
 	}
@@ -77,7 +78,7 @@ func TestSelectFeedbackDimensionsBackfillFailWhenFewPasses(t *testing.T) {
 		fits[dim] = 0
 	}
 	good, improve = SelectFeedbackDimensions(fits, 0.75)
-	if len(good) != 0 || !reflect.DeepEqual(improve, []string{"LENGTH", "TOPIC", "COMPLEXITY"}) {
+	if len(good) != 0 || !reflect.DeepEqual(improve, []string{"LENGTH", "TOPIC", "HUMOR_STYLE"}) {
 		t.Fatalf("nothing passes: good=%v improve=%v; want 3 to improve", good, improve)
 	}
 }
@@ -90,8 +91,8 @@ func TestSelectFeedbackDimensionsEmpty(t *testing.T) {
 }
 
 func TestFeedbackStartVariesByJokeAndWraps(t *testing.T) {
-	if FeedbackStart(0) != 0 || FeedbackStart(7) != 2 || FeedbackStart(10) != 0 || FeedbackStart(-1) != 4 {
-		t.Fatalf("starts = %d %d %d %d", FeedbackStart(0), FeedbackStart(7), FeedbackStart(10), FeedbackStart(-1))
+	if FeedbackStart(0) != 0 || FeedbackStart(7) != 1 || FeedbackStart(12) != 0 || FeedbackStart(-1) != 5 {
+		t.Fatalf("starts = %d %d %d %d", FeedbackStart(0), FeedbackStart(7), FeedbackStart(12), FeedbackStart(-1))
 	}
 }
 
@@ -108,16 +109,16 @@ func TestSelectFeedbackDimensionsFromShowsDifferentDimensionsPerJoke(t *testing.
 
 	g0, i0 := SelectFeedbackDimensionsFrom(fits, 0.75, 0)
 	g3, i3 := SelectFeedbackDimensionsFrom(fits, 0.75, 3)
-	if !reflect.DeepEqual(i0, []string{"TOPIC", "COMPLEXITY"}) || !reflect.DeepEqual(g0, []string{"LENGTH"}) {
+	if !reflect.DeepEqual(i0, []string{"TOPIC", "HUMOR_STYLE"}) || !reflect.DeepEqual(g0, []string{"LENGTH"}) {
 		t.Fatalf("start 0: good=%v improve=%v", g0, i0)
 	}
-	if !reflect.DeepEqual(i3, []string{"TOPIC", "COMPLEXITY"}) || !reflect.DeepEqual(g3, []string{"WORDPLAY"}) {
+	if !reflect.DeepEqual(i3, []string{"COMPLEXITY", "TOPIC"}) || !reflect.DeepEqual(g3, []string{"WORDPLAY"}) {
 		t.Fatalf("start 3: good=%v improve=%v", g3, i3)
 	}
-	// Start 4 begins at Title Fit and wraps around to Length.
-	g4, _ := SelectFeedbackDimensionsFrom(fits, 0.75, 4)
-	if !reflect.DeepEqual(g4, []string{"TITLE_FIT"}) {
-		t.Fatalf("start 4 good = %v", g4)
+	// Start 5 begins at Title Fit and wraps around to Length.
+	g5, _ := SelectFeedbackDimensionsFrom(fits, 0.75, 5)
+	if !reflect.DeepEqual(g5, []string{"TITLE_FIT"}) {
+		t.Fatalf("start 5 good = %v", g5)
 	}
 }
 
@@ -133,6 +134,7 @@ func TestDirectionHint(t *testing.T) {
 		{domain.DimComplexity, "Simple", "Moderate", HintLower},
 		{domain.DimWordplay, "None", "Medium", HintLower},
 		{domain.DimTopic, "Work", "Food", ""},
+		{domain.DimHumorStyle, "Pun", "Irony", ""},
 		{domain.DimTitleFit, "", "Weak", ""},
 		{domain.DimWordplay, "Heavy", "", ""},
 		{domain.DimWordplay, "Heavy", "Not a category", ""},

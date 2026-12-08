@@ -109,8 +109,8 @@ func TestIdealExample_WritesGradesAndKeepsTheBetterDraft(t *testing.T) {
 		t.Fatalf("right after Ensure: want WRITING, got %+v", got)
 	}
 	ex := waitReady(t, svc, r)
-	if ex.Status != usecase.IdealExampleReady || ex.Text != "perfect" || ex.TrueFit != 5 {
-		t.Fatalf("want the perfect draft at 5, got %+v", ex)
+	if ex.Status != usecase.IdealExampleReady || ex.Text != "perfect" || ex.TrueFit != 6 {
+		t.Fatalf("want the perfect draft at 6, got %+v", ex)
 	}
 	if w.calls != 2 {
 		t.Fatalf("want 2 drafts, got %d", w.calls)
@@ -125,7 +125,7 @@ func TestIdealExample_StopsAfterAGoodFirstDraft(t *testing.T) {
 	svc.Ensure(r, p)
 	waitReady(t, svc, r)
 	if w.calls != 1 {
-		t.Fatalf("a 5/5 first draft needs no second: %d calls", w.calls)
+		t.Fatalf("a 6/6 first draft needs no second: %d calls", w.calls)
 	}
 }
 

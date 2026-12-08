@@ -77,8 +77,8 @@ func (s *InstructorService) Config(ctx context.Context, roundID int64, cfg *doma
 	if profile != nil {
 		upgraded, changed := scoring.UpgradeLegacyIdealProfile(profile)
 		if changed {
-			// A client built for the twelve-dimension rubric (a cached page).
-			s.log.Warn("ideal profile upgraded from the twelve-dimension rubric", "round_id", roundID)
+			// A client built for an earlier rubric (a cached page).
+			s.log.Warn("ideal profile upgraded from an earlier rubric", "round_id", roundID)
 			profile = upgraded
 		}
 		if err := scoring.ValidateIdealProfile(profile); err != nil {

@@ -122,8 +122,8 @@ func TestOneJokeWithTwoTopicsMatchesEither(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fit.TrueFit != 5 || fit.JokeCount != 1 {
-		t.Fatalf("fit %+v; want 5 of 5 as one joke", fit)
+	if fit.TrueFit != 6 || fit.JokeCount != 1 {
+		t.Fatalf("fit %+v; want 6 of 6 as one joke", fit)
 	}
 	shelf, err := store.ListPublishedCandidates(context.Background(), 1)
 	if err != nil {
