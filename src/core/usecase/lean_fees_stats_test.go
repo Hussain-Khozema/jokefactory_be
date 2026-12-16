@@ -115,7 +115,7 @@ func TestLeanFeesInStatsAndCharts(t *testing.T) {
 	svc := usecase.NewStatsService(st, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	near := func(got, want float64) bool { return math.Abs(got-want) < 1e-9 }
 	want := map[int64]struct{ shipping, storage, hosting, profit float64 }{
-		1: {8, 1.50, 0.20, -8.95},
+		1: {8, 1.50, 0.20, -7.95},
 		2: {6, 0, 0, -6.15},
 	}
 

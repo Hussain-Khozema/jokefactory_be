@@ -17,8 +17,8 @@ func TestDefaults(t *testing.T) {
 			cfg.CostOfDiscard != 0 || cfg.SetupCostPerBatch != 0 || cfg.CarryingCostPerJokeMinute != 0 {
 			t.Fatalf("round %d costs %+v; want only $0.50 per released joke", n, cfg)
 		}
-		if cfg.CustomerBudget != 5 || cfg.MarketPrice != 1 || cfg.StartingBalance != 20 {
-			t.Fatalf("round %d budget %v, price %v, starting balance %v; want 5, 1, 20",
+		if cfg.CustomerBudget != 5 || cfg.MarketPrice != 2 || cfg.StartingBalance != 20 {
+			t.Fatalf("round %d budget %v, price %v, starting balance %v; want 5, 2, 20",
 				n, cfg.CustomerBudget, cfg.MarketPrice, cfg.StartingBalance)
 		}
 		if cfg.CustomersPerMinutePerTeam != 2 || cfg.CustomersPerTeam != 0 || cfg.MarketTeams != 0 {

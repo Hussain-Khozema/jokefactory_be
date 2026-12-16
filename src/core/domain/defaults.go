@@ -3,7 +3,7 @@ package domain
 const (
 	DefaultCustomerBudget        = 5.0
 	DefaultInstructorBatchSize   = 5
-	DefaultMarketPrice           = 1.0
+	DefaultMarketPrice           = 2.0
 	DefaultCostOfPublishing      = 0.5
 	DefaultCostOfDiscard         = 0.0
 	DefaultCustomerCount         = 150
