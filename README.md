@@ -254,6 +254,22 @@ Rollback: `make migrate-down` once (0011) and redeploy the previous images. It r
 
 1. Deploy the backend, then the frontend. The new fields are additive: an old frontend ignores them, and the new frontend reads their absence as an older backend.
 
+### Deploying practice and walkthrough status (migration 0012)
+
+`rounds.is_practice` marks the five-minute practice (round id 1000, hidden from the round list) and `users.walkthrough` holds how far each pair is in its guided tour. Migrate first, then deploy the backend, then the frontend.
+
+Rollback: redeploy the previous image; it ignores both columns. Do NOT run `migrate-down` while a practice round exists and anyone is playing: Down deletes it.
+
+### Deploying three customer topics (migration 0013)
+
+Customers no longer all want the same topic. A round's ideal `TOPIC` holds three, most wanted first (`"Work|Animals|Food"`): of every ten customers 5 want the first, 3 the second and 2 the third (`scoring.TopicShares`). A joke is still graded once; its topic point counts only for customers who want its topic (`scoring.FitFor`). `joke_fit.true_fit` is the fit for those customers, and feedback's `TOPIC` lands when the joke is about any of the three. A single topic is still accepted and means every customer wants it, so stored rounds and an older frontend keep working. `GET /v1/instructor/rounds/{rid}/topic-demand` (instructor only) compares customers, published jokes and sales by topic. The LLM is called exactly as before.
+
+1. Migrate first: `DB_DSN=<DSN> make migrate-up`, then `make migrate-status` and confirm 0012 and 0013 are Applied. 0013 adds `ai_customers.topic`, empty for existing customers; an older backend ignores it.
+2. Deploy the backend, then the frontend. The other way round, a new frontend's three topics are refused by the old backend.
+3. Press **Reset Game** before the next class.
+
+Rollback: redeploy the previous frontend and backend, then `make migrate-down` once (0013). It cuts stored ideals back to their most wanted topic, which the previous backend needs.
+
 ## Make targets
 
 ```bash

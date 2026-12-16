@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"jokefactory/src/core/domain"
+	"jokefactory/src/core/domain/scoring"
 	"jokefactory/src/core/ports"
 )
 
@@ -45,10 +46,14 @@ func (s *AICustomerService) GenerateCustomers(ctx context.Context, round *domain
 	if n <= 0 {
 		n = domain.DefaultCustomerCount
 	}
+	wanted, err := s.wantedTopics(ctx, round)
+	if err != nil {
+		return err
+	}
 	s.rngMu.Lock()
 	customers := make([]domain.AICustomer, 0, n)
 	for i := 0; i < n; i++ {
-		customers = append(customers, s.newCustomer(round))
+		customers = append(customers, s.newCustomer(round, wanted, i+1))
 	}
 	if round.MarketMode.IsLean() {
 		start := time.Now().UTC()
@@ -65,14 +70,26 @@ func (s *AICustomerService) GenerateCustomers(ctx context.Context, round *domain
 	return s.repo.ReplaceAICustomers(ctx, round.ID, customers)
 }
 
-// newCustomer draws one customer for the round. Callers hold rngMu.
-func (s *AICustomerService) newCustomer(round *domain.Round) domain.AICustomer {
+// wantedTopics is the round's ideal Topic, which newCustomer shares out. It is
+// "" in CLASSIC, where customers do not differ.
+func (s *AICustomerService) wantedTopics(ctx context.Context, round *domain.Round) (string, error) {
+	if !round.MarketMode.IsLean() {
+		return "", nil
+	}
+	profile, err := s.repo.GetIdealProfile(ctx, round.ID)
+	return profile[domain.DimTopic], err
+}
+
+// newCustomer draws customer n (1, 2, …) of the round, who wants one of the
+// wanted topics. Callers hold rngMu.
+func (s *AICustomerService) newCustomer(round *domain.Round, wanted string, n int) domain.AICustomer {
 	jitter := (s.rng.Float64()*2 - 1) * round.Jitter // [-jitter, +jitter]
 	return domain.AICustomer{
 		RoundID:           round.ID,
 		PersonalThreshold: round.BuyThreshold + jitter,
 		StartingBudget:    round.CustomerBudget,
 		RemainingBudget:   round.CustomerBudget,
+		Topic:             scoring.CustomerTopic(wanted, n),
 	}
 }
 
@@ -102,10 +119,14 @@ func (s *AICustomerService) createDueArrivals(ctx context.Context, round *domain
 	if err != nil || last >= due {
 		return err
 	}
+	wanted, err := s.wantedTopics(ctx, round)
+	if err != nil {
+		return err
+	}
 	s.rngMu.Lock()
 	customers := make([]domain.AICustomer, 0, due-last)
 	for seq := last + 1; seq <= due; seq++ {
-		c := s.newCustomer(round)
+		c := s.newCustomer(round, wanted, seq)
 		at := round.StartedAt.Add(time.Duration(float64(seq) / perMinute * float64(time.Minute)))
 		n := seq
 		c.ArrivesAt, c.ArrivalSeq = &at, &n
@@ -118,7 +139,7 @@ func (s *AICustomerService) createDueArrivals(ctx context.Context, round *domain
 // ServeArrivals serves every Lean customer whose arrival time has passed,
 // first creating the steady arrivals due by now. Each customer shops once
 // from the current shelf (ListPublishedCandidates), buying up to
-// budget/price jokes by fit-weighted choice, then never shops again. A no-op
+// budget/price jokes by a choice weighted by the joke's fit for them, then never shops again. A no-op
 // for CLASSIC rounds and for rounds that are not ACTIVE.
 //
 // AT-MOST-ONCE, deliberately: customers are claimed (shopped_at committed)
@@ -161,6 +182,8 @@ func (s *AICustomerService) serveOne(ctx context.Context, round *domain.Round, c
 	}
 	qualifying := make([]ports.CandidateJoke, 0, len(shelf))
 	for _, j := range shelf {
+		// j is a copy: from here on its fit is this customer's own.
+		j.TrueFit = scoring.FitFor(j.TrueFit, j.TopicFit, j.Topics, c.Topic)
 		if j.TrueFit >= c.PersonalThreshold {
 			qualifying = append(qualifying, j)
 		}

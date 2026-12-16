@@ -191,7 +191,7 @@ func ValidateIdealProfile(profile domain.IdealProfile) error {
 		if !ok || cat == "" {
 			return domain.NewValidationError("ideal_profile", "missing category for "+string(dim))
 		}
-		if !IsValidCategory(dim, cat) {
+		if !IsValidIdeal(dim, cat) {
 			return domain.NewValidationError("ideal_profile", "invalid category for "+string(dim))
 		}
 	}

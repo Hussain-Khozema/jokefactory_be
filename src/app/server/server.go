@@ -173,6 +173,7 @@ func (s *Server) setupRoutes() {
 		instructor.POST("/instructor/rounds/:round_id/popups", s.instructorHandler.SetPopupState)
 		instructor.GET("/instructor/rounds/:round_id/stats", s.instructorHandler.Stats)
 		instructor.GET("/instructor/rounds/:round_id/lean-charts", s.instructorHandler.LeanCharts)
+		instructor.GET("/instructor/rounds/:round_id/topic-demand", s.instructorHandler.TopicDemand)
 	}
 
 	// Handle 404

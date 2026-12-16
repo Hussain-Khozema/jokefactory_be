@@ -351,6 +351,23 @@ func (h *InstructorHandler) LeanCharts(c *gin.Context) {
 	response.OK(c, charts)
 }
 
+// TopicDemand serves GET /v1/instructor/rounds/:round_id/topic-demand: how many
+// customers wanted each hidden topic, and the jokes published and sold about it.
+func (h *InstructorHandler) TopicDemand(c *gin.Context) {
+	roundID, err := strconv.ParseInt(c.Param("round_id"), 10, 64)
+	if err != nil {
+		response.BadRequest(c, "invalid round id", middleware.GetRequestID(c))
+		return
+	}
+	demand, err := h.instructorService.TopicDemand(c.Request.Context(), roundID)
+	if err != nil {
+		_ = c.Error(err)
+		response.FromDomainError(c, err, middleware.GetRequestID(c))
+		return
+	}
+	response.OK(c, demand)
+}
+
 // DeleteUser removes a non-instructor user from the round and database.
 func (h *InstructorHandler) DeleteUser(c *gin.Context) {
 	roundID, err := strconv.ParseInt(c.Param("round_id"), 10, 64)

@@ -361,6 +361,28 @@ type CandidateJoke struct {
 	// same joke twice when a team publishes the same text more than once;
 	// Classic ignores it (ListCandidateJokes leaves it empty).
 	Text string
+	// Topics is the joke's Topic category ("Animals|Work") and TopicFit the
+	// part of TrueFit it earned: a customer who wants another topic does not
+	// count it (scoring.FitFor). Set by ListPublishedCandidates only.
+	Topics   string
+	TopicFit float64
+}
+
+// TopicCounts is the raw material of the instructor's topic demand.
+type TopicCounts struct {
+	// Customers who have shopped, by the topic they want.
+	Customers map[string]int
+	// Jokes published and graded, by their Topic category.
+	Jokes map[string]int
+	Sales []TopicSales
+}
+
+// TopicSales counts sales of jokes with one Topic category to customers who
+// want one topic.
+type TopicSales struct {
+	JokeTopics    string
+	CustomerTopic string
+	Count         int
 }
 
 // MarketJoke is a published joke as shown on the market board.
@@ -401,6 +423,8 @@ type AICustomerRepository interface {
 	// ListPublishedCandidates returns every published, classified joke in the
 	// round with its team and true fit — the shelf a Lean customer shops from.
 	ListPublishedCandidates(ctx context.Context, roundID int64) ([]CandidateJoke, error)
+	// TopicCounts counts a round's customers, published jokes and sales by topic.
+	TopicCounts(ctx context.Context, roundID int64) (*TopicCounts, error)
 }
 
 // Store is the composed surface used by usecases during the refactor.

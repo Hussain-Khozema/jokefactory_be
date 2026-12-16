@@ -18,9 +18,9 @@ func (r *Repositories) ReplaceAICustomers(ctx context.Context, roundID int64, cu
 		}
 		for _, c := range customers {
 			if _, err := tx.Exec(ctx, `
-				INSERT INTO ai_customers (round_id, personal_threshold, starting_budget, remaining_budget, arrives_at)
-				VALUES ($1, $2, $3, $4, $5)`,
-				roundID, c.PersonalThreshold, c.StartingBudget, c.RemainingBudget, c.ArrivesAt); err != nil {
+				INSERT INTO ai_customers (round_id, personal_threshold, starting_budget, remaining_budget, arrives_at, topic)
+				VALUES ($1, $2, $3, $4, $5, $6)`,
+				roundID, c.PersonalThreshold, c.StartingBudget, c.RemainingBudget, c.ArrivesAt, c.Topic); err != nil {
 				return err
 			}
 		}
@@ -48,10 +48,10 @@ func (r *Repositories) InsertArrivals(ctx context.Context, roundID int64, custom
 		for _, c := range customers {
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO ai_customers
-					(round_id, personal_threshold, starting_budget, remaining_budget, arrives_at, arrival_seq)
-				VALUES ($1, $2, $3, $4, $5, $6)
+					(round_id, personal_threshold, starting_budget, remaining_budget, arrives_at, arrival_seq, topic)
+				VALUES ($1, $2, $3, $4, $5, $6, $7)
 				ON CONFLICT (round_id, arrival_seq) WHERE arrival_seq IS NOT NULL DO NOTHING`,
-				roundID, c.PersonalThreshold, c.StartingBudget, c.RemainingBudget, c.ArrivesAt, c.ArrivalSeq); err != nil {
+				roundID, c.PersonalThreshold, c.StartingBudget, c.RemainingBudget, c.ArrivesAt, c.ArrivalSeq, c.Topic); err != nil {
 				return err
 			}
 		}
@@ -62,7 +62,7 @@ func (r *Repositories) InsertArrivals(ctx context.Context, roundID int64, custom
 func (r *Repositories) ListAICustomers(ctx context.Context, roundID int64) ([]domain.AICustomer, error) {
 	rows, err := r.pg.Pool.Query(ctx, `
 		SELECT ai_customer_id, round_id, personal_threshold, starting_budget, remaining_budget, created_at,
-		       arrives_at, shopped_at
+		       arrives_at, shopped_at, topic
 		FROM ai_customers WHERE round_id = $1 ORDER BY ai_customer_id`, roundID)
 	if err != nil {
 		return nil, err
@@ -74,7 +74,7 @@ func (r *Repositories) ListAICustomers(ctx context.Context, roundID int64) ([]do
 		var c domain.AICustomer
 		if err := rows.Scan(
 			&c.ID, &c.RoundID, &c.PersonalThreshold, &c.StartingBudget, &c.RemainingBudget, &c.CreatedAt,
-			&c.ArrivesAt, &c.ShoppedAt,
+			&c.ArrivesAt, &c.ShoppedAt, &c.Topic,
 		); err != nil {
 			return nil, err
 		}
@@ -297,7 +297,7 @@ func (r *Repositories) ClaimDueCustomers(ctx context.Context, roundID int64, _ t
 		SET shopped_at = now()
 		WHERE round_id = $1 AND shopped_at IS NULL AND arrives_at IS NOT NULL AND arrives_at <= now()
 		RETURNING ai_customer_id, round_id, personal_threshold, starting_budget, remaining_budget,
-		          created_at, arrives_at, shopped_at`, roundID)
+		          created_at, arrives_at, shopped_at, topic`, roundID)
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +306,7 @@ func (r *Repositories) ClaimDueCustomers(ctx context.Context, roundID int64, _ t
 	for rows.Next() {
 		var c domain.AICustomer
 		if err := rows.Scan(&c.ID, &c.RoundID, &c.PersonalThreshold, &c.StartingBudget, &c.RemainingBudget,
-			&c.CreatedAt, &c.ArrivesAt, &c.ShoppedAt); err != nil {
+			&c.CreatedAt, &c.ArrivesAt, &c.ShoppedAt, &c.Topic); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -319,10 +319,13 @@ func (r *Repositories) ClaimDueCustomers(ctx context.Context, roundID int64, _ t
 // several jokes (never for sale).
 func (r *Repositories) ListPublishedCandidates(ctx context.Context, roundID int64) ([]ports.CandidateJoke, error) {
 	rows, err := r.pg.Pool.Query(ctx, `
-		SELECT j.joke_id, b.team_id, b.round_id, jf.true_fit, j.joke_text
+		SELECT j.joke_id, b.team_id, b.round_id, jf.true_fit, j.joke_text,
+		       COALESCE(dv.category, ''), COALESCE(df.dim_fit, 0)
 		FROM jokes j
 		JOIN batches b ON b.batch_id = j.batch_id
 		JOIN joke_fit jf ON jf.joke_id = j.joke_id
+		LEFT JOIN joke_dimension_values dv ON dv.joke_id = j.joke_id AND dv.dimension = 'TOPIC'
+		LEFT JOIN joke_dim_fit df ON df.joke_id = j.joke_id AND df.dimension = 'TOPIC'
 		WHERE b.round_id = $1 AND j.publish_status = 'PUBLISHED'
 		  AND jf.joke_count = 1`, roundID)
 	if err != nil {
@@ -332,10 +335,70 @@ func (r *Repositories) ListPublishedCandidates(ctx context.Context, roundID int6
 	var out []ports.CandidateJoke
 	for rows.Next() {
 		var c ports.CandidateJoke
-		if err := rows.Scan(&c.JokeID, &c.TeamID, &c.RoundID, &c.TrueFit, &c.Text); err != nil {
+		if err := rows.Scan(&c.JokeID, &c.TeamID, &c.RoundID, &c.TrueFit, &c.Text, &c.Topics, &c.TopicFit); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// TopicCounts counts the round's customers who have shopped, its published and
+// graded jokes, and its sales, by topic.
+func (r *Repositories) TopicCounts(ctx context.Context, roundID int64) (*ports.TopicCounts, error) {
+	out := &ports.TopicCounts{}
+	var err error
+	if out.Customers, err = r.countBy(ctx, `
+		SELECT topic, COUNT(*)::int FROM ai_customers
+		WHERE round_id = $1 AND shopped_at IS NOT NULL
+		GROUP BY topic`, roundID); err != nil {
+		return nil, err
+	}
+	if out.Jokes, err = r.countBy(ctx, `
+		SELECT dv.category, COUNT(*)::int
+		FROM jokes j
+		JOIN batches b ON b.batch_id = j.batch_id
+		JOIN joke_dimension_values dv ON dv.joke_id = j.joke_id AND dv.dimension = 'TOPIC'
+		WHERE b.round_id = $1 AND j.publish_status = 'PUBLISHED'
+		GROUP BY dv.category`, roundID); err != nil {
+		return nil, err
+	}
+	rows, err := r.pg.Pool.Query(ctx, `
+		SELECT COALESCE(dv.category, ''), c.topic, COUNT(*)::int
+		FROM purchases p
+		JOIN ai_customers c ON c.ai_customer_id = p.ai_customer_id
+		LEFT JOIN joke_dimension_values dv ON dv.joke_id = p.joke_id AND dv.dimension = 'TOPIC'
+		WHERE p.round_id = $1
+		GROUP BY 1, 2`, roundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s ports.TopicSales
+		if err := rows.Scan(&s.JokeTopics, &s.CustomerTopic, &s.Count); err != nil {
+			return nil, err
+		}
+		out.Sales = append(out.Sales, s)
+	}
+	return out, rows.Err()
+}
+
+// countBy runs a query of (text, count) rows for one round.
+func (r *Repositories) countBy(ctx context.Context, sql string, roundID int64) (map[string]int, error) {
+	rows, err := r.pg.Pool.Query(ctx, sql, roundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var key string
+		var n int
+		if err := rows.Scan(&key, &n); err != nil {
+			return nil, err
+		}
+		out[key] = n
 	}
 	return out, rows.Err()
 }

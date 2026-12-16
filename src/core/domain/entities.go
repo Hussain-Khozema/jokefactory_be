@@ -139,6 +139,9 @@ type AICustomer struct {
 	// ArrivalSeq numbers steady arrivals (1, 2, …) so each is created once;
 	// nil for customers generated at start.
 	ArrivalSeq *int
+	// Topic is the topic this customer wants, one of the round's three; "" when
+	// every customer wants the same (scoring.CustomerTopic).
+	Topic string
 }
 
 // Purchase is one AI customer's holding of a published joke.

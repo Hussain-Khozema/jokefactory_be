@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"sync"
 	"time"
 
@@ -87,7 +88,17 @@ func (s *IdealExampleService) Ensure(round *domain.Round, profile domain.IdealPr
 	s.examples[key] = entry
 	s.mu.Unlock()
 
-	go s.write(key, profile)
+	go s.write(key, mostWanted(profile))
+}
+
+// mostWanted is the profile of the round's biggest group of customers: the
+// example is one joke, so it aims at the most wanted topic alone.
+func mostWanted(profile domain.IdealProfile) domain.IdealProfile {
+	out := maps.Clone(profile)
+	if topics := scoring.IdealTopics(profile[domain.DimTopic]); len(topics) > 0 {
+		out[domain.DimTopic] = topics[0]
+	}
+	return out
 }
 
 // Get returns a copy of the round's example, or nil when there is none.

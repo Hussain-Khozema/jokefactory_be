@@ -1140,10 +1140,36 @@ func (st *Store) ListPublishedCandidates(_ context.Context, roundID int64) ([]po
 			}
 			out = append(out, ports.CandidateJoke{
 				JokeID: j.ID, TeamID: b.TeamID, RoundID: b.RoundID, TrueFit: fit.TrueFit, Text: j.Text,
+				Topics: st.DimValues[j.ID][domain.DimTopic], TopicFit: st.DimFits[j.ID][domain.DimTopic],
 			})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].JokeID < out[j].JokeID })
+	return out, nil
+}
+
+// TopicCounts mirrors the postgres counts.
+func (st *Store) TopicCounts(_ context.Context, roundID int64) (*ports.TopicCounts, error) {
+	out := &ports.TopicCounts{Customers: map[string]int{}, Jokes: map[string]int{}}
+	for _, c := range st.AICustomers {
+		if c.RoundID == roundID && c.ShoppedAt != nil {
+			out.Customers[c.Topic]++
+		}
+	}
+	for _, b := range st.Batches {
+		for _, j := range b.Jokes {
+			if topics := st.DimValues[j.ID][domain.DimTopic]; b.RoundID == roundID && j.PublishStatus == domain.PublishPublished && topics != "" {
+				out.Jokes[topics]++
+			}
+		}
+	}
+	for _, p := range st.Purchases {
+		if p.RoundID == roundID {
+			out.Sales = append(out.Sales, ports.TopicSales{
+				JokeTopics: st.DimValues[p.JokeID][domain.DimTopic], CustomerTopic: st.AICustomers[p.AICustomerID].Topic, Count: 1,
+			})
+		}
+	}
 	return out, nil
 }
 
