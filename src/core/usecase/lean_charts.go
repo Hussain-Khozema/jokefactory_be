@@ -47,6 +47,9 @@ type LeanChartsBatch struct {
 	SentS      float64  `json:"sent_s"`
 	ProcessedS *float64 `json:"processed_s"`
 	Jokes      int      `json:"jokes"`
+	// Split is false while Marketing has not cut the batch into jokes: Jokes
+	// is then an assumed 5, not a count.
+	Split      bool     `json:"split"`
 	Published  int      `json:"published"`
 	Discarded  int      `json:"discarded"`
 	Sold       int      `json:"sold"`
@@ -191,7 +194,7 @@ func BuildLeanCharts(round *domain.Round, rows *ports.LeanChartRows) LeanCharts 
 			}
 			for i, b := range batches {
 				p := LeanChartsBatch{
-					Seq: i + 1, SentS: sec(b.SubmittedAt), Jokes: jokesIn(b),
+					Seq: i + 1, SentS: sec(b.SubmittedAt), Jokes: jokesIn(b), Split: b.JokeRows > 0,
 					Published: b.Published, Discarded: b.Discarded, Sold: b.Sold,
 				}
 				if b.ProcessedAt != nil {

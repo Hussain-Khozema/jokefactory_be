@@ -9,6 +9,7 @@ import (
 	"jokefactory/src/app/http/dto"
 	"jokefactory/src/app/http/response"
 	"jokefactory/src/app/middleware"
+	"jokefactory/src/core/domain"
 	"jokefactory/src/core/usecase"
 )
 
@@ -96,6 +97,25 @@ func (h *SessionHandler) Me(c *gin.Context) {
 		},
 		"teammates": teammates,
 	})
+}
+
+// Walkthrough serves POST /v1/session/walkthrough: a student's screen reports
+// that its guided tour opened (STARTED) or is over (DONE).
+func (h *SessionHandler) Walkthrough(c *gin.Context) {
+	userID, ok := parseUserID(c)
+	if !ok {
+		return
+	}
+	var req dto.WalkthroughRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "invalid payload", middleware.GetRequestID(c))
+		return
+	}
+	if err := h.sessionService.SetWalkthrough(c.Request.Context(), userID, domain.WalkthroughStatus(req.Status)); err != nil {
+		response.FromDomainError(c, err, middleware.GetRequestID(c))
+		return
+	}
+	response.OK(c, gin.H{"status": req.Status})
 }
 
 func parseUserID(c *gin.Context) (int64, bool) {

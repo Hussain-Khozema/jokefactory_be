@@ -10,7 +10,7 @@ import (
 	"jokefactory/src/core/ports"
 )
 
-const userColumns = `user_id, display_name, role, team_id, status, assigned_at, joined_at, created_at`
+const userColumns = `user_id, display_name, role, team_id, status, assigned_at, joined_at, created_at, walkthrough`
 
 func (r *Repositories) CreateUser(ctx context.Context, displayName string) (*domain.User, error) {
 	u, err := scanUser(r.pg.Pool.QueryRow(ctx, `
@@ -52,7 +52,10 @@ func (r *Repositories) GetUserByID(ctx context.Context, userID int64) (*domain.U
 
 func (r *Repositories) UpdateUserAssignment(ctx context.Context, userID int64, role *domain.Role, teamID *int64) error {
 	res, err := r.pg.Pool.Exec(ctx, `
-		UPDATE users SET role = $2, team_id = $3 WHERE user_id = $1`, userID, role, teamID)
+		UPDATE users
+		SET walkthrough = CASE WHEN role IS DISTINCT FROM $2 THEN '' ELSE walkthrough END,
+		    role = $2, team_id = $3
+		WHERE user_id = $1`, userID, role, teamID)
 	if err != nil {
 		return err
 	}
@@ -74,7 +77,8 @@ func (r *Repositories) PatchUserInRound(ctx context.Context, roundID, userID int
 		}
 		res, err := tx.Exec(ctx, `
 			UPDATE users
-			SET role = $2,
+			SET walkthrough = CASE WHEN role IS DISTINCT FROM $2 THEN '' ELSE walkthrough END,
+			    role = $2,
 			    team_id = $3,
 			    status = $4::participant_status,
 			    assigned_at = CASE
@@ -133,7 +137,7 @@ func (r *Repositories) ListUsersByStatus(ctx context.Context, status domain.Part
 	var users []domain.User
 	for rows.Next() {
 		var u domain.User
-		if err := rows.Scan(&u.ID, &u.DisplayName, &u.Role, &u.TeamID, &u.Status, &u.AssignedAt, &u.JoinedAt, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.DisplayName, &u.Role, &u.TeamID, &u.Status, &u.AssignedAt, &u.JoinedAt, &u.CreatedAt, &u.Walkthrough); err != nil {
 			return nil, err
 		}
 		users = append(users, u)
@@ -143,7 +147,7 @@ func (r *Repositories) ListUsersByStatus(ctx context.Context, status domain.Part
 
 func (r *Repositories) ListTeamMembers(ctx context.Context, teamID int64) ([]ports.TeamMember, error) {
 	rows, err := r.pg.Pool.Query(ctx, `
-		SELECT user_id, display_name, role
+		SELECT user_id, display_name, role, walkthrough
 		FROM users
 		WHERE team_id = $1 AND role IS NOT NULL AND role <> 'INSTRUCTOR'
 		ORDER BY user_id`, teamID)
@@ -155,12 +159,23 @@ func (r *Repositories) ListTeamMembers(ctx context.Context, teamID int64) ([]por
 	var members []ports.TeamMember
 	for rows.Next() {
 		var m ports.TeamMember
-		if err := rows.Scan(&m.UserID, &m.DisplayName, &m.Role); err != nil {
+		if err := rows.Scan(&m.UserID, &m.DisplayName, &m.Role, &m.Walkthrough); err != nil {
 			return nil, err
 		}
 		members = append(members, m)
 	}
 	return members, rows.Err()
+}
+
+func (r *Repositories) SetWalkthrough(ctx context.Context, userID int64, status domain.WalkthroughStatus) error {
+	res, err := r.pg.Pool.Exec(ctx, `UPDATE users SET walkthrough = $2 WHERE user_id = $1`, userID, string(status))
+	if err != nil {
+		return err
+	}
+	if res.RowsAffected() == 0 {
+		return domain.NewNotFoundError("user")
+	}
+	return nil
 }
 
 func (r *Repositories) DeleteUser(ctx context.Context, userID int64) error {

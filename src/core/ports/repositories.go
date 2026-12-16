@@ -20,6 +20,7 @@ type TeamMember struct {
 	UserID      int64
 	DisplayName string
 	Role        domain.Role
+	Walkthrough domain.WalkthroughStatus
 }
 
 type LobbySnapshot struct {
@@ -195,6 +196,9 @@ type UserRepository interface {
 	MarkUserAssigned(ctx context.Context, userID int64) error
 	ListUsersByStatus(ctx context.Context, status domain.ParticipantStatus) ([]domain.User, error)
 	ListTeamMembers(ctx context.Context, teamID int64) ([]TeamMember, error)
+	// SetWalkthrough stores how far a user is in the guided tour. A change of
+	// role clears it, because each role has its own tour.
+	SetWalkthrough(ctx context.Context, userID int64, status domain.WalkthroughStatus) error
 	DeleteUser(ctx context.Context, userID int64) error
 }
 
@@ -206,14 +210,21 @@ type TeamRepository interface {
 type RoundRepository interface {
 	GetActiveRound(ctx context.Context) (*domain.Round, error)
 	GetRoundByID(ctx context.Context, roundID int64) (*domain.Round, error)
+	// GetLatestRound and ListRounds leave the practice round out.
 	GetLatestRound(ctx context.Context) (*domain.Round, error)
 	ListRounds(ctx context.Context) ([]domain.Round, error)
+	// InsertPracticeRound creates the practice round, CONFIGURED, from cfg. It
+	// conflicts when this game already had its practice.
+	InsertPracticeRound(ctx context.Context, cfg *domain.RoundConfig) (*domain.Round, error)
 	UpdateRoundConfig(ctx context.Context, roundID int64, cfg *domain.RoundConfig) (*domain.Round, error)
 	InsertRoundConfig(ctx context.Context, roundID int64, cfg *domain.RoundConfig) (*domain.Round, error)
 	UpsertIdealProfile(ctx context.Context, roundID int64, profile domain.IdealProfile) error
 	GetIdealProfile(ctx context.Context, roundID int64) (domain.IdealProfile, error)
 	StartRound(ctx context.Context, roundID int64) (*domain.Round, error)
 	EndRound(ctx context.Context, roundID int64) (*domain.Round, error)
+	// EndExpiredPractice ends a practice round that has run its full length,
+	// and does nothing otherwise.
+	EndExpiredPractice(ctx context.Context) error
 	SetRoundPopupState(ctx context.Context, roundID int64, isActive bool) (*domain.Round, error)
 	EnsureTeamRoundState(ctx context.Context, roundID, teamID int64) error
 	ResetGame(ctx context.Context) error

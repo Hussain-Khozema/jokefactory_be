@@ -17,6 +17,8 @@ type User struct {
 	AssignedAt  *time.Time
 	JoinedAt    time.Time
 	CreatedAt   time.Time
+	// Walkthrough is the pair's guided tour for its current role.
+	Walkthrough WalkthroughStatus
 }
 
 type Round struct {
@@ -66,6 +68,10 @@ type Round struct {
 	EndedAt        *time.Time
 	CreatedAt      time.Time
 	IsPoppedActive bool
+
+	// IsPractice marks the practice round (see practice.go): it plays by
+	// Round 1's rules and is never listed with the game's rounds.
+	IsPractice bool
 }
 
 type TeamRoundState struct {

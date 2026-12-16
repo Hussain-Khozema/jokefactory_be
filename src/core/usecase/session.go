@@ -62,6 +62,14 @@ func (s *SessionService) Join(ctx context.Context, displayName string) (*Session
 	}, nil
 }
 
+// SetWalkthrough records how far a user is in their role's guided tour.
+func (s *SessionService) SetWalkthrough(ctx context.Context, userID int64, status domain.WalkthroughStatus) error {
+	if status != domain.WalkthroughStarted && status != domain.WalkthroughDone {
+		return domain.NewValidationError("status", "must be STARTED or DONE")
+	}
+	return s.repo.SetWalkthrough(ctx, userID, status)
+}
+
 type SessionMeResult struct {
 	User      *domain.User
 	Teammates []ports.TeamMember

@@ -112,8 +112,24 @@ func (st *Store) UpdateUserAssignment(_ context.Context, userID int64, role *dom
 	if !ok {
 		return domain.NewNotFoundError("user")
 	}
+	clearWalkthroughOnRoleChange(u, role)
 	u.Role = role
 	u.TeamID = teamID
+	return nil
+}
+
+func clearWalkthroughOnRoleChange(u *domain.User, role *domain.Role) {
+	if u.Role == nil || role == nil || *u.Role != *role {
+		u.Walkthrough = domain.WalkthroughNone
+	}
+}
+
+func (st *Store) SetWalkthrough(_ context.Context, userID int64, status domain.WalkthroughStatus) error {
+	u, ok := st.Users[userID]
+	if !ok {
+		return domain.NewNotFoundError("user")
+	}
+	u.Walkthrough = status
 	return nil
 }
 
@@ -132,6 +148,7 @@ func (st *Store) PatchUserInRound(_ context.Context, _, userID int64, status dom
 		return domain.NewNotFoundError("user")
 	}
 	u.Status = status
+	clearWalkthroughOnRoleChange(u, role)
 	u.Role = role
 	u.TeamID = teamID
 	if status == domain.ParticipantAssigned {
@@ -168,7 +185,7 @@ func (st *Store) ListTeamMembers(_ context.Context, teamID int64) ([]ports.TeamM
 	var out []ports.TeamMember
 	for _, u := range st.Users {
 		if u.TeamID != nil && *u.TeamID == teamID && u.Role != nil {
-			out = append(out, ports.TeamMember{UserID: u.ID, DisplayName: u.DisplayName, Role: *u.Role})
+			out = append(out, ports.TeamMember{UserID: u.ID, DisplayName: u.DisplayName, Role: *u.Role, Walkthrough: u.Walkthrough})
 		}
 	}
 	return out, nil
@@ -229,7 +246,7 @@ func (st *Store) GetRoundByID(_ context.Context, roundID int64) (*domain.Round, 
 func (st *Store) GetLatestRound(_ context.Context) (*domain.Round, error) {
 	var best *domain.Round
 	for _, r := range st.Rounds {
-		if best == nil || r.ID > best.ID {
+		if !r.IsPractice && (best == nil || r.ID > best.ID) {
 			best = r
 		}
 	}
@@ -243,9 +260,33 @@ func (st *Store) GetLatestRound(_ context.Context) (*domain.Round, error) {
 func (st *Store) ListRounds(_ context.Context) ([]domain.Round, error) {
 	out := make([]domain.Round, 0, len(st.Rounds))
 	for _, r := range st.Rounds {
-		out = append(out, *cloneRound(r))
+		if !r.IsPractice {
+			out = append(out, *cloneRound(r))
+		}
 	}
 	return out, nil
+}
+
+func (st *Store) InsertPracticeRound(_ context.Context, cfg *domain.RoundConfig) (*domain.Round, error) {
+	if old, ok := st.Rounds[domain.PracticeRoundID]; ok && old.Status != domain.RoundConfigured {
+		return nil, domain.NewConflictError("practice was already played")
+	}
+	r := &domain.Round{
+		ID: domain.PracticeRoundID, RoundNumber: 1, Status: domain.RoundConfigured,
+		CreatedAt: time.Now().UTC(), IsPractice: true,
+	}
+	applyConfig(r, cfg)
+	st.Rounds[r.ID] = r
+	return cloneRound(r), nil
+}
+
+func (st *Store) EndExpiredPractice(context.Context) error {
+	r := st.Rounds[domain.PracticeRoundID]
+	if domain.PracticeExpired(r, time.Now().UTC()) {
+		at := r.StartedAt.Add(domain.PracticeDuration)
+		r.Status, r.EndedAt = domain.RoundEnded, &at
+	}
+	return nil
 }
 
 func (st *Store) UpdateRoundConfig(_ context.Context, roundID int64, cfg *domain.RoundConfig) (*domain.Round, error) {
@@ -351,6 +392,9 @@ func (st *Store) ResetGame(context.Context) error {
 	fresh.Now = st.Now
 	fresh.NextUser = st.NextUser
 	for id, r := range st.Rounds {
+		if r.IsPractice {
+			continue
+		}
 		cfg := domain.DefaultRoundConfigFor(r.RoundNumber)
 		reset := &domain.Round{ID: r.ID, RoundNumber: r.RoundNumber, Status: domain.RoundConfigured, CreatedAt: r.CreatedAt}
 		applyConfig(reset, &cfg)

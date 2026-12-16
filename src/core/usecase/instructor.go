@@ -421,6 +421,11 @@ func (s *InstructorService) StartRound(ctx context.Context, roundID int64) (*dom
 	if round.Status == domain.RoundEnded {
 		return nil, domain.NewConflictError("round already ended")
 	}
+	if !round.IsPractice {
+		if err := s.checkPracticeNotRunning(ctx); err != nil {
+			return nil, err
+		}
+	}
 
 	profile, err := s.repo.GetIdealProfile(ctx, roundID)
 	if err != nil {

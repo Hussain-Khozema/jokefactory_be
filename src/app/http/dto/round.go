@@ -1,6 +1,9 @@
 package dto
 
 import (
+	"math"
+	"time"
+
 	"jokefactory/src/core/domain"
 )
 
@@ -101,6 +104,24 @@ func ToPublicRound(rd *domain.Round) PublicRound {
 		MarketTeams:               rd.MarketTeams,
 		StartingBalance:           rd.StartingBalance,
 	}
+}
+
+// PracticeRound is the practice round as every client sees it.
+type PracticeRound struct {
+	PublicRound
+	// SecondsLeft counts down on the server's clock, so a student's laptop with
+	// a wrong clock still shows the right time. 0 once practice is over.
+	SecondsLeft int `json:"seconds_left"`
+}
+
+// ToPracticeRound maps the practice round with the time it has left at now.
+func ToPracticeRound(rd *domain.Round, now time.Time) PracticeRound {
+	out := PracticeRound{PublicRound: ToPublicRound(rd)}
+	if rd.Status == domain.RoundActive && rd.StartedAt != nil {
+		left := domain.PracticeDuration - now.Sub(*rd.StartedAt)
+		out.SecondsLeft = max(int(math.Ceil(left.Seconds())), 0)
+	}
+	return out
 }
 
 // ToInstructorRound maps a domain round plus optional ideal profile.

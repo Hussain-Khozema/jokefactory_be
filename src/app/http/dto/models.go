@@ -7,6 +7,11 @@ type SessionJoinRequest struct {
 	DisplayName string `json:"display_name" binding:"required"`
 }
 
+// WalkthroughRequest is the payload for /v1/session/walkthrough.
+type WalkthroughRequest struct {
+	Status string `json:"status" binding:"required"`
+}
+
 // BatchSubmitRequest is the payload for submitting a batch. Exactly one of
 // Jokes and RawText carries the submission: a JM either sends a split array of
 // jokes or an unsplit raw blob for Marketing to split. Neither field is

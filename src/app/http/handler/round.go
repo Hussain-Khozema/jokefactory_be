@@ -2,6 +2,7 @@ package handler
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -21,6 +22,11 @@ func NewRoundHandler(roundService *usecase.RoundService) *RoundHandler {
 }
 
 func (h *RoundHandler) Active(c *gin.Context) {
+	practice, err := h.roundService.Practice(c.Request.Context())
+	if err != nil {
+		response.FromDomainError(c, err, middleware.GetRequestID(c))
+		return
+	}
 	rounds, err := h.roundService.List(c.Request.Context())
 	if err != nil {
 		response.FromDomainError(c, err, middleware.GetRequestID(c))
@@ -32,7 +38,12 @@ func (h *RoundHandler) Active(c *gin.Context) {
 		out = append(out, dto.ToPublicRound(&rounds[i]))
 	}
 
-	response.OK(c, gin.H{"rounds": out})
+	body := gin.H{"rounds": out}
+	if practice != nil {
+		// Beside the rounds, never in them: nothing that lists rounds counts it.
+		body["practice"] = dto.ToPracticeRound(practice, time.Now())
+	}
+	response.OK(c, body)
 }
 
 func (h *RoundHandler) TeamSummary(c *gin.Context) {

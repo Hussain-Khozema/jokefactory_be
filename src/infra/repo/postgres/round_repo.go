@@ -35,7 +35,7 @@ func (r *Repositories) GetRoundByID(ctx context.Context, roundID int64) (*domain
 
 func (r *Repositories) GetLatestRound(ctx context.Context) (*domain.Round, error) {
 	rd, err := scanRound(r.pg.Pool.QueryRow(ctx, `
-		SELECT `+roundColumns+` FROM rounds ORDER BY round_id DESC LIMIT 1`))
+		SELECT `+roundColumns+` FROM rounds WHERE NOT is_practice ORDER BY round_id DESC LIMIT 1`))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -46,7 +46,7 @@ func (r *Repositories) GetLatestRound(ctx context.Context) (*domain.Round, error
 }
 
 func (r *Repositories) ListRounds(ctx context.Context) ([]domain.Round, error) {
-	rows, err := r.pg.Pool.Query(ctx, `SELECT `+roundColumns+` FROM rounds ORDER BY round_id ASC`)
+	rows, err := r.pg.Pool.Query(ctx, `SELECT `+roundColumns+` FROM rounds WHERE NOT is_practice ORDER BY round_id ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,37 @@ func (r *Repositories) InsertRoundConfig(ctx context.Context, roundID int64, cfg
 	if !domain.IsNotFound(err) {
 		return nil, err
 	}
+	return r.insertRound(ctx, roundID, int(roundID), false, cfg)
+}
 
+func (r *Repositories) InsertPracticeRound(ctx context.Context, cfg *domain.RoundConfig) (*domain.Round, error) {
+	// A start that failed half way leaves a CONFIGURED row behind: it was never
+	// played, so it must not use up the game's one practice.
+	if _, err := r.pg.Pool.Exec(ctx, `
+		DELETE FROM rounds WHERE round_id = $1 AND is_practice AND status = 'CONFIGURED'`,
+		domain.PracticeRoundID); err != nil {
+		return nil, err
+	}
+	rd, err := r.insertRound(ctx, domain.PracticeRoundID, 1, true, cfg)
+	if isUniqueViolation(err) {
+		return nil, domain.NewConflictError("practice was already played")
+	}
+	return rd, err
+}
+
+// EndExpiredPractice compares and stores the database's own clock, the one
+// started_at was written with.
+func (r *Repositories) EndExpiredPractice(ctx context.Context) error {
+	_, err := r.pg.Pool.Exec(ctx, `
+		UPDATE rounds
+		SET status = 'ENDED', ended_at = started_at + make_interval(secs => $2)
+		WHERE round_id = $1 AND is_practice AND status = 'ACTIVE'
+		  AND started_at <= now() - make_interval(secs => $2)`,
+		domain.PracticeRoundID, domain.PracticeDuration.Seconds())
+	return err
+}
+
+func (r *Repositories) insertRound(ctx context.Context, roundID int64, number int, practice bool, cfg *domain.RoundConfig) (*domain.Round, error) {
 	return scanRound(r.pg.Pool.QueryRow(ctx, `
 		INSERT INTO rounds (
 			round_id, round_number, status,
@@ -131,12 +161,12 @@ func (r *Repositories) InsertRoundConfig(ctx context.Context, roundID int64, cfg
 			shipping_fee_small, shipping_fee_standard, shipping_fee_large,
 			storage_fee_per_joke_minute, hosting_fee_per_joke_minute,
 			customers_per_team, customers_per_minute_per_team, market_teams,
-			starting_balance
+			starting_balance, is_practice
 		)
 		VALUES ($1, $2, 'CONFIGURED', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-			$14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)
+			$14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
 		RETURNING `+roundColumns,
-		roundID, int(roundID),
+		roundID, number,
 		cfg.CustomerBudget, cfg.BatchSize, cfg.MarketPrice, cfg.CostOfPublishing,
 		cfg.CostOfDiscard, cfg.CustomerCount, cfg.BuyThreshold, cfg.Jitter,
 		cfg.SwapMargin, cfg.FeedbackJokeCount, cfg.FeedbackPassThreshold,
@@ -144,7 +174,7 @@ func (r *Repositories) InsertRoundConfig(ctx context.Context, roundID int64, cfg
 		cfg.CarryingCostPerJokeMinute, cfg.WIPLimit, cfg.PreferenceBase,
 		cfg.ShippingFeeSmall, cfg.ShippingFeeStandard, cfg.ShippingFeeLarge,
 		cfg.StorageFeePerJokeMinute, cfg.HostingFeePerJokeMinute, cfg.CustomersPerTeam,
-		cfg.CustomersPerMinutePerTeam, cfg.MarketTeams, cfg.StartingBalance))
+		cfg.CustomersPerMinutePerTeam, cfg.MarketTeams, cfg.StartingBalance, practice))
 }
 
 func (r *Repositories) UpsertIdealProfile(ctx context.Context, roundID int64, profile domain.IdealProfile) error {
@@ -270,6 +300,10 @@ func (r *Repositories) ResetGame(ctx context.Context) error {
 				batches,
 				team_rounds_state
 			RESTART IDENTITY CASCADE`); err != nil {
+			return err
+		}
+		// Practice goes entirely, so the next class can have one.
+		if _, err := tx.Exec(ctx, `DELETE FROM rounds WHERE is_practice`); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `

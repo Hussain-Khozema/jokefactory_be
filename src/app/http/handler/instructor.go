@@ -2,6 +2,7 @@ package handler
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -191,6 +192,25 @@ func (h *InstructorHandler) StartRound(c *gin.Context) {
 	}
 	profile, _ := h.instructorService.GetIdealProfile(c.Request.Context(), roundID)
 	response.OK(c, gin.H{"round": dto.ToInstructorRound(round, profile)})
+}
+
+// StartPractice serves POST /v1/instructor/practice/start. The body is the
+// round start's: optional config fields over Round 1's Setup, and the practice
+// customer's ideal_profile (required).
+func (h *InstructorHandler) StartPractice(c *gin.Context) {
+	var req dto.ConfigRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "invalid payload", middleware.GetRequestID(c))
+		return
+	}
+	round, err := h.instructorService.StartPractice(
+		c.Request.Context(), partialConfig(&req), dto.IdealProfileToDomain(req.IdealProfile))
+	if err != nil {
+		_ = c.Error(err)
+		response.FromDomainError(c, err, middleware.GetRequestID(c))
+		return
+	}
+	response.OK(c, gin.H{"practice": dto.ToPracticeRound(round, time.Now())})
 }
 
 // partialConfig carries every optional config field of the request into the

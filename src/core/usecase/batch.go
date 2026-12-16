@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"jokefactory/src/core/domain"
 	"jokefactory/src/core/ports"
@@ -66,7 +67,7 @@ func (s *BatchService) Submit(ctx context.Context, userID, roundID, teamID int64
 	if err != nil {
 		return nil, err
 	}
-	if round.Status != domain.RoundActive {
+	if round.Status != domain.RoundActive || domain.PracticeExpired(round, time.Now()) {
 		return nil, domain.NewConflictError("round not active")
 	}
 

@@ -24,7 +24,24 @@ func (s *RoundService) Active(ctx context.Context) (*domain.Round, error) {
 	return s.repo.GetActiveRound(ctx)
 }
 
-// List returns all rounds.
+// Practice returns the practice round once it has started (running or over),
+// nil before. It first ends one whose five minutes are up: every client polls
+// this, so practice ends on time whichever browsers are open.
+func (s *RoundService) Practice(ctx context.Context) (*domain.Round, error) {
+	if err := s.repo.EndExpiredPractice(ctx); err != nil {
+		return nil, err
+	}
+	round, err := s.repo.GetRoundByID(ctx, domain.PracticeRoundID)
+	if domain.IsNotFound(err) {
+		return nil, nil //nolint:nilnil // no practice yet
+	}
+	if err != nil || round.Status == domain.RoundConfigured {
+		return nil, err
+	}
+	return round, nil
+}
+
+// List returns the game's rounds, practice left out.
 func (s *RoundService) List(ctx context.Context) ([]domain.Round, error) {
 	return s.repo.ListRounds(ctx)
 }

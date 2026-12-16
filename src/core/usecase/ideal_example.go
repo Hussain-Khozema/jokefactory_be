@@ -69,8 +69,9 @@ func keyOf(round *domain.Round) (idealExampleKey, bool) {
 }
 
 // Ensure starts writing the example for a started round unless one exists or is being written.
+// Practice gets none: no screen shows its customer.
 func (s *IdealExampleService) Ensure(round *domain.Round, profile domain.IdealProfile) {
-	if s == nil {
+	if s == nil || (round != nil && round.IsPractice) {
 		return
 	}
 	key, ok := keyOf(round)

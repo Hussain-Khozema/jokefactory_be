@@ -130,6 +130,7 @@ func (s *Server) setupRoutes() {
 		// Session
 		v1.POST("/session/join", s.sessionHandler.Join)
 		v1.GET("/session/me", s.sessionHandler.Me)
+		v1.POST("/session/walkthrough", s.sessionHandler.Walkthrough)
 
 		// Admin/Instructor login
 		v1.POST("/instructor/login", s.adminHandler.Login)
@@ -167,6 +168,7 @@ func (s *Server) setupRoutes() {
 		instructor.PATCH("/instructor/rounds/:round_id/users/:user_id", s.instructorHandler.PatchUser)
 		instructor.DELETE("/instructor/rounds/:round_id/users/:user_id", s.instructorHandler.DeleteUser)
 		instructor.POST("/instructor/rounds/:round_id/start", s.instructorHandler.StartRound)
+		instructor.POST("/instructor/practice/start", s.instructorHandler.StartPractice)
 		instructor.POST("/instructor/rounds/:round_id/end", s.instructorHandler.EndRound)
 		instructor.POST("/instructor/rounds/:round_id/popups", s.instructorHandler.SetPopupState)
 		instructor.GET("/instructor/rounds/:round_id/stats", s.instructorHandler.Stats)
