@@ -12,7 +12,8 @@ import (
 )
 
 // PilotIdeal is the ideal profile HashClassifier is aligned to. It equals the
-// frontend's DEFAULT_IDEAL_PROFILE, which the pilot sends as the round's ideal.
+// frontend's PILOT_IDEAL, which the pilot sends as the round's ideal: one topic,
+// so every customer wants it.
 var PilotIdeal = domain.IdealProfile{
 	domain.DimLength:     scoring.LengthMedium,
 	domain.DimTopic:      "Work",
@@ -43,7 +44,7 @@ const titleFitGood = "Perfect"
 // always gets the same categories.
 //
 // Because the "good" outcome is PilotIdeal, fit is only meaningful when the
-// round's ideal profile is PilotIdeal (the frontend's DEFAULT_IDEAL_PROFILE);
+// round's ideal profile is PilotIdeal (the frontend's PILOT_IDEAL);
 // pilots must use that profile. Unlike StubClassifier, which gives every joke
 // identical categories, this spreads a corpus across the fit range so
 // fit-weighted buying can be exercised.
