@@ -91,7 +91,8 @@ func (r *Repositories) UpdateRoundConfig(ctx context.Context, roundID int64, cfg
 		    customers_per_team = $24,
 		    customers_per_minute_per_team = $25,
 		    market_teams = $26,
-		    starting_balance = $27
+		    starting_balance = $27,
+		    max_sales_per_joke = $28
 		WHERE round_id = $1
 		RETURNING `+roundColumns, roundID,
 		cfg.CustomerBudget, cfg.BatchSize, cfg.MarketPrice, cfg.CostOfPublishing,
@@ -101,7 +102,7 @@ func (r *Repositories) UpdateRoundConfig(ctx context.Context, roundID int64, cfg
 		cfg.CarryingCostPerJokeMinute, cfg.WIPLimit, cfg.PreferenceBase,
 		cfg.ShippingFeeSmall, cfg.ShippingFeeStandard, cfg.ShippingFeeLarge,
 		cfg.StorageFeePerJokeMinute, cfg.HostingFeePerJokeMinute, cfg.CustomersPerTeam,
-		cfg.CustomersPerMinutePerTeam, cfg.MarketTeams, cfg.StartingBalance))
+		cfg.CustomersPerMinutePerTeam, cfg.MarketTeams, cfg.StartingBalance, cfg.MaxSalesPerJoke))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.NewNotFoundError("round")
@@ -161,10 +162,10 @@ func (r *Repositories) insertRound(ctx context.Context, roundID int64, number in
 			shipping_fee_small, shipping_fee_standard, shipping_fee_large,
 			storage_fee_per_joke_minute, hosting_fee_per_joke_minute,
 			customers_per_team, customers_per_minute_per_team, market_teams,
-			starting_balance, is_practice
+			starting_balance, max_sales_per_joke, is_practice
 		)
 		VALUES ($1, $2, 'CONFIGURED', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-			$14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
+			$14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
 		RETURNING `+roundColumns,
 		roundID, number,
 		cfg.CustomerBudget, cfg.BatchSize, cfg.MarketPrice, cfg.CostOfPublishing,
@@ -174,7 +175,7 @@ func (r *Repositories) insertRound(ctx context.Context, roundID int64, number in
 		cfg.CarryingCostPerJokeMinute, cfg.WIPLimit, cfg.PreferenceBase,
 		cfg.ShippingFeeSmall, cfg.ShippingFeeStandard, cfg.ShippingFeeLarge,
 		cfg.StorageFeePerJokeMinute, cfg.HostingFeePerJokeMinute, cfg.CustomersPerTeam,
-		cfg.CustomersPerMinutePerTeam, cfg.MarketTeams, cfg.StartingBalance, practice))
+		cfg.CustomersPerMinutePerTeam, cfg.MarketTeams, cfg.StartingBalance, cfg.MaxSalesPerJoke, practice))
 }
 
 func (r *Repositories) UpsertIdealProfile(ctx context.Context, roundID int64, profile domain.IdealProfile) error {
@@ -335,6 +336,7 @@ func (r *Repositories) ResetGame(ctx context.Context) error {
 			    customers_per_minute_per_team = $25,
 			    market_teams = 0,
 			    starting_balance = $26,
+			    max_sales_per_joke = $27,
 			    started_at = NULL,
 			    ended_at = NULL,
 			    is_popped_active = FALSE`,
@@ -364,6 +366,7 @@ func (r *Repositories) ResetGame(ctx context.Context) error {
 			cfg.CustomersPerTeam,
 			cfg.CustomersPerMinutePerTeam,
 			cfg.StartingBalance,
+			cfg.MaxSalesPerJoke,
 		); err != nil {
 			return err
 		}

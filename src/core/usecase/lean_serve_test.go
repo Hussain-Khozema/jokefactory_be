@@ -192,11 +192,11 @@ func (s ctxStore) ListPublishedCandidates(ctx context.Context, roundID int64) ([
 	return s.Store.ListPublishedCandidates(ctx, roundID)
 }
 
-func (s ctxStore) BuyJoke(ctx context.Context, roundID, aiCustomerID, jokeID, teamID int64, price float64) error {
+func (s ctxStore) BuyJoke(ctx context.Context, roundID, aiCustomerID, jokeID, teamID int64, price float64, maxSales int) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return s.Store.BuyJoke(ctx, roundID, aiCustomerID, jokeID, teamID, price)
+	return s.Store.BuyJoke(ctx, roundID, aiCustomerID, jokeID, teamID, price, maxSales)
 }
 
 func TestServeArrivalsSurvivesCancelledRequest(t *testing.T) {

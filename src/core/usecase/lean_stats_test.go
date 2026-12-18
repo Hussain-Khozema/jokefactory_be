@@ -69,7 +69,7 @@ func seedLeanStatsFixture(t *testing.T, st *testutil.Store) (*domain.Round, int6
 
 	st.AICustomers[1] = &domain.AICustomer{ID: 1, RoundID: 1, StartingBudget: 3, RemainingBudget: 3}
 	st.NextAICust = 2
-	if err := st.BuyJoke(ctx, 1, 1, 101, teamID, 1); err != nil {
+	if err := st.BuyJoke(ctx, 1, 1, 101, teamID, 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	// Stamp the sale at T+10min: BuyJoke uses the wall clock.

@@ -17,7 +17,7 @@ const roundColumns = `round_id, round_number, status, customer_budget, batch_siz
 	shipping_fee_small, shipping_fee_standard, shipping_fee_large,
 	storage_fee_per_joke_minute, hosting_fee_per_joke_minute,
 	customers_per_team, customers_per_minute_per_team, market_teams,
-	starting_balance, is_practice`
+	starting_balance, max_sales_per_joke, is_practice`
 
 type scannable interface {
 	Scan(dest ...any) error
@@ -35,7 +35,7 @@ func scanRound(row scannable) (*domain.Round, error) {
 		&rd.ShippingFeeSmall, &rd.ShippingFeeStandard, &rd.ShippingFeeLarge,
 		&rd.StorageFeePerJokeMinute, &rd.HostingFeePerJokeMinute,
 		&rd.CustomersPerTeam, &rd.CustomersPerMinutePerTeam, &rd.MarketTeams,
-		&rd.StartingBalance, &rd.IsPractice,
+		&rd.StartingBalance, &rd.MaxSalesPerJoke, &rd.IsPractice,
 	)
 	if err != nil {
 		return nil, err

@@ -459,6 +459,7 @@ func (st *Store) ListBatchesByTeam(_ context.Context, roundID, teamID int64) ([]
 		}
 	}
 
+	soldOut := st.soldOut(roundID)
 	var out []domain.Batch
 	for _, b := range st.Batches {
 		if b.RoundID != roundID || b.TeamID != teamID {
@@ -467,6 +468,7 @@ func (st *Store) ListBatchesByTeam(_ context.Context, roundID, teamID int64) ([]
 		cp := cloneBatch(b)
 		for i := range cp.Jokes {
 			cp.Jokes[i].SoldCount = sold[cp.Jokes[i].ID]
+			cp.Jokes[i].SoldOut = cp.Jokes[i].PublishStatus == domain.PublishPublished && soldOut(teamID, cp.Jokes[i].Text)
 			if at, ok := firstSold[cp.Jokes[i].ID]; ok {
 				t := at
 				cp.Jokes[i].FirstSoldAt = &t
@@ -985,7 +987,55 @@ func (st *Store) ListHoldings(_ context.Context, roundID, aiCustomerID int64) ([
 	return out, nil
 }
 
-func (st *Store) BuyJoke(_ context.Context, roundID, aiCustomerID, jokeID, teamID int64, price float64) error {
+// textSales counts the round's sales by team and joke text, the postgres
+// jokes.text_key: a team's copies of one joke sell as one.
+func (st *Store) textSales(roundID int64) map[textSale]int {
+	texts := make(map[int64]string)
+	for _, b := range st.Batches {
+		for _, j := range b.Jokes {
+			texts[j.ID] = j.Text
+		}
+	}
+	out := make(map[textSale]int)
+	for _, p := range st.Purchases {
+		if p.RoundID == roundID {
+			out[saleOf(p.TeamID, texts[p.JokeID])]++
+		}
+	}
+	return out
+}
+
+type textSale struct {
+	teamID int64
+	text   string
+}
+
+func saleOf(teamID int64, text string) textSale {
+	return textSale{teamID, strings.ToLower(strings.Join(strings.Fields(text), " "))}
+}
+
+// soldOut says which of the round's jokes are sold out, by team and text.
+func (st *Store) soldOut(roundID int64) func(teamID int64, text string) bool {
+	rd, ok := st.Rounds[roundID]
+	if !ok || !rd.MarketMode.IsLean() || rd.MaxSalesPerJoke <= 0 {
+		return func(int64, string) bool { return false }
+	}
+	sales, limit := st.textSales(roundID), rd.MaxSalesPerJoke
+	return func(teamID int64, text string) bool { return sales[saleOf(teamID, text)] >= limit }
+}
+
+func (st *Store) jokeText(jokeID int64) string {
+	for _, b := range st.Batches {
+		for _, j := range b.Jokes {
+			if j.ID == jokeID {
+				return j.Text
+			}
+		}
+	}
+	return ""
+}
+
+func (st *Store) BuyJoke(_ context.Context, roundID, aiCustomerID, jokeID, teamID int64, price float64, maxSales int) error {
 	c, ok := st.AICustomers[aiCustomerID]
 	if !ok || c.RoundID != roundID {
 		return domain.NewNotFoundError("ai_customer")
@@ -997,6 +1047,9 @@ func (st *Store) BuyJoke(_ context.Context, roundID, aiCustomerID, jokeID, teamI
 	}
 	if c.RemainingBudget < price {
 		return domain.NewConflictError("insufficient budget")
+	}
+	if maxSales > 0 && st.textSales(roundID)[saleOf(teamID, st.jokeText(jokeID))] >= maxSales {
+		return ports.ErrSoldOut
 	}
 	c.RemainingBudget -= price
 	id := st.NextPurchase
@@ -1088,6 +1141,7 @@ func (st *Store) ListMarket(_ context.Context, roundID int64) ([]ports.MarketJok
 		}
 		return ""
 	}
+	soldOut := st.soldOut(roundID)
 	var out []ports.MarketJoke
 	for _, b := range st.Batches {
 		if b.RoundID != roundID {
@@ -1100,7 +1154,7 @@ func (st *Store) ListMarket(_ context.Context, roundID int64) ([]ports.MarketJok
 			out = append(out, ports.MarketJoke{
 				JokeID: j.ID, JokeText: j.Text, JokeTitle: j.Title,
 				TeamID: b.TeamID, TeamName: teamName(b.TeamID),
-				SoldCount: sold[j.ID], PublishedAt: j.PublishedAt,
+				SoldCount: sold[j.ID], PublishedAt: j.PublishedAt, SoldOut: soldOut(b.TeamID, j.Text),
 			})
 		}
 	}
@@ -1123,8 +1177,10 @@ func (st *Store) ClaimDueCustomers(_ context.Context, roundID int64, now time.Ti
 	return out, nil
 }
 
-// ListPublishedCandidates returns every published, classified joke in the round.
+// ListPublishedCandidates returns every published, classified joke in the round
+// that is not sold out.
 func (st *Store) ListPublishedCandidates(_ context.Context, roundID int64) ([]ports.CandidateJoke, error) {
+	soldOut := st.soldOut(roundID)
 	var out []ports.CandidateJoke
 	for _, b := range st.Batches {
 		if b.RoundID != roundID {
@@ -1136,6 +1192,9 @@ func (st *Store) ListPublishedCandidates(_ context.Context, roundID int64) ([]po
 			}
 			fit, ok := st.JokeFits[j.ID]
 			if !ok || fit.JokeCount > 1 {
+				continue
+			}
+			if soldOut(b.TeamID, j.Text) {
 				continue
 			}
 			out = append(out, ports.CandidateJoke{
@@ -1346,6 +1405,7 @@ func (st *Store) ListTeamFeedbackJokes(_ context.Context, roundID, teamID int64,
 		}
 	}
 
+	soldOut := st.soldOut(roundID)
 	out := make([]ports.FeedbackJokeRow, 0, len(cands))
 	for _, c := range cands {
 		title := ""
@@ -1371,6 +1431,7 @@ func (st *Store) ListTeamFeedbackJokes(_ context.Context, roundID, teamID int64,
 			JokeTitle:  title,
 			WasBought:  held[c.joke.ID] > 0,
 			SoldCount:  sold[c.joke.ID],
+			SoldOut:    soldOut(teamID, c.joke.Text),
 			DimFits:    fits,
 			Categories: cats,
 			JokeCount:  count,
@@ -1406,6 +1467,7 @@ func applyConfig(r *domain.Round, cfg *domain.RoundConfig) {
 	r.CustomersPerMinutePerTeam = cfg.CustomersPerMinutePerTeam
 	r.MarketTeams = cfg.MarketTeams
 	r.StartingBalance = cfg.StartingBalance
+	r.MaxSalesPerJoke = cfg.MaxSalesPerJoke
 }
 
 func cloneUser(u *domain.User) *domain.User {

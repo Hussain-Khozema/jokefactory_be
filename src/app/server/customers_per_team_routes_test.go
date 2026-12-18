@@ -39,8 +39,8 @@ func TestCustomersPerTeamRoutes(t *testing.T) {
 		t.Fatalf("empty config: %d %v", code, body)
 	}
 	if r := roundOf(body); r["customers_per_team"] != 0.0 || r["customers_per_minute_per_team"] != 2.0 ||
-		r["starting_balance"] != 20.0 {
-		t.Errorf("round 1 after login = %v; want customers_per_team 0, 2 customers per minute per team, balance 20", r)
+		r["starting_balance"] != 20.0 || r["max_sales_per_joke"] != 20.0 {
+		t.Errorf("round 1 after login = %v; want customers_per_team 0, 2 customers per minute per team, balance 20, 20 sales per joke", r)
 	}
 
 	code, body = feesRequest(t, h, http.MethodPost, "/v1/instructor/rounds/2/config", instructor,
@@ -48,7 +48,7 @@ func TestCustomersPerTeamRoutes(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("config: %d %v", code, body)
 	}
-	if r := roundOf(body); r["customers_per_team"] != 12.0 || r["buy_threshold"] != 4.0 || r["preference_base"] != 5.0 ||
+	if r := roundOf(body); r["customers_per_team"] != 12.0 || r["buy_threshold"] != 3.5 || r["preference_base"] != 5.0 ||
 		r["storage_fee_per_joke_minute"] != 0.0 {
 		t.Errorf("instructor round 2 = %v; want customers_per_team 12 and the tuned defaults", r)
 	}

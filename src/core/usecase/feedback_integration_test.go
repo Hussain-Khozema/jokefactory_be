@@ -79,7 +79,7 @@ func TestFeedbackService(t *testing.T) {
 				ID: custID, RoundID: 1, PersonalThreshold: 1,
 				StartingBudget: 3, RemainingBudget: 2, CreatedAt: time.Now().UTC(),
 			}
-			if err := store.BuyJoke(ctx, 1, custID, jokeID, *jm.TeamID, 1); err != nil {
+			if err := store.BuyJoke(ctx, 1, custID, jokeID, *jm.TeamID, 1, 0); err != nil {
 				t.Fatal(err)
 			}
 		}

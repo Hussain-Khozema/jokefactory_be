@@ -57,6 +57,7 @@ func (h *FeedbackHandler) Get(c *gin.Context) {
 			ImproveHints:      item.ImproveHints,
 			JokeCount:         item.JokeCount,
 			SoldCount:         item.SoldCount,
+			SoldOut:           item.SoldOut,
 			Dimensions:        dims,
 		})
 	}

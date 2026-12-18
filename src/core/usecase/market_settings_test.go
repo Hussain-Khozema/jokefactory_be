@@ -57,6 +57,8 @@ func TestConfigValidatesMarketSettings(t *testing.T) {
 		{"buy_threshold", func(c *domain.RoundConfig) { c.BuyThreshold = 6.01 }},
 		{"buy_threshold", func(c *domain.RoundConfig) { c.BuyThreshold = -0.5 }},
 		{"starting_balance", func(c *domain.RoundConfig) { c.StartingBalance = -1 }},
+		{"max_sales_per_joke", func(c *domain.RoundConfig) { c.MaxSalesPerJoke = -1 }},
+		{"max_sales_per_joke", func(c *domain.RoundConfig) { c.MaxSalesPerJoke = 100_001 }},
 		{"customers_per_minute_per_team", func(c *domain.RoundConfig) { c.CustomersPerMinutePerTeam = -1 }},
 		{"customers_per_minute_per_team", func(c *domain.RoundConfig) { c.CustomersPerMinutePerTeam = 61 }},
 	} {
@@ -78,7 +80,8 @@ func TestConfigValidatesMarketSettings(t *testing.T) {
 func TestConfigLocksMarketSettingsOnceStarted(t *testing.T) {
 	for name, mutate := range map[string]func(*domain.RoundConfig){
 		"buy threshold":    func(c *domain.RoundConfig) { c.BuyThreshold = 3 },
-		"jitter":           func(c *domain.RoundConfig) { c.Jitter = 0.5 },
+		"jitter":           func(c *domain.RoundConfig) { c.Jitter = 0.25 },
+		"sales per joke":   func(c *domain.RoundConfig) { c.MaxSalesPerJoke = 0 },
 		"starting balance": func(c *domain.RoundConfig) { c.StartingBalance = 30 },
 		"arrival rate":     func(c *domain.RoundConfig) { c.CustomersPerMinutePerTeam = 3 },
 	} {

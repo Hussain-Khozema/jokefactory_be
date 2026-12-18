@@ -151,17 +151,18 @@ func (r *Repositories) ListTeamFeedbackJokes(ctx context.Context, roundID, teamI
 			         SELECT COUNT(*)::int FROM purchases p
 			         WHERE p.joke_id = j.joke_id AND p.round_id = $1
 			       ) AS held_count,
-			       COALESCE(s.sold_count, 0) AS sold_count
+			       COALESCE(s.sold_count, 0) AS sold_count,
+			       `+soldOutExpr+` AS sold_out
 			FROM jokes j
 			JOIN batches b ON b.batch_id = j.batch_id
-			LEFT JOIN sales s ON s.joke_id = j.joke_id
+			LEFT JOIN sales s ON s.joke_id = j.joke_id`+soldOutJoins+`
 			WHERE b.round_id = $1
 			  AND b.team_id = $2
 			  AND j.publish_status = 'PUBLISHED'
 			ORDER BY j.published_at DESC NULLS LAST, j.joke_id DESC
 			LIMIT $3
 		)
-		SELECT l.joke_id, COALESCE(l.joke_title, ''), l.held_count, l.sold_count, l.published_at,
+		SELECT l.joke_id, COALESCE(l.joke_title, ''), l.held_count, l.sold_count, l.sold_out, l.published_at,
 		       COALESCE(f.joke_count, 1), d.dimension, d.dim_fit, v.category
 		FROM latest l
 		LEFT JOIN joke_fit f ON f.joke_id = l.joke_id
@@ -182,13 +183,14 @@ func (r *Repositories) ListTeamFeedbackJokes(ctx context.Context, roundID, teamI
 			title       string
 			heldCount   int
 			soldCount   int
+			soldOut     bool
 			publishedAt *time.Time
 			jokeCount   int
 			dimension   *string
 			dimFit      *float64
 			category    *string
 		)
-		if err := rows.Scan(&jokeID, &title, &heldCount, &soldCount, &publishedAt, &jokeCount, &dimension, &dimFit, &category); err != nil {
+		if err := rows.Scan(&jokeID, &title, &heldCount, &soldCount, &soldOut, &publishedAt, &jokeCount, &dimension, &dimFit, &category); err != nil {
 			return nil, err
 		}
 		row, ok := byID[jokeID]
@@ -198,6 +200,7 @@ func (r *Repositories) ListTeamFeedbackJokes(ctx context.Context, roundID, teamI
 				JokeTitle:  title,
 				WasBought:  heldCount > 0,
 				SoldCount:  soldCount,
+				SoldOut:    soldOut,
 				DimFits:    make(map[domain.Dimension]float64),
 				Categories: make(map[domain.Dimension]string),
 				JokeCount:  jokeCount,

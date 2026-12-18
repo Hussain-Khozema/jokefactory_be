@@ -289,6 +289,8 @@ type FeedbackJokeRow struct {
 	// append-only purchase_events log, so a joke a customer later returned
 	// still counts. WasBought is whether a customer holds it right now.
 	SoldCount int
+	// SoldOut: see domain.Joke.
+	SoldOut bool
 }
 
 type StatsRepository interface {
@@ -394,7 +396,12 @@ type MarketJoke struct {
 	TeamName    string
 	SoldCount   int
 	PublishedAt *time.Time
+	// SoldOut: see domain.Joke.
+	SoldOut bool
 }
+
+// ErrSoldOut is BuyJoke's refusal to sell a joke past the round's limit.
+var ErrSoldOut = domain.NewConflictError("joke is sold out")
 
 type AICustomerRepository interface {
 	ReplaceAICustomers(ctx context.Context, roundID int64, customers []domain.AICustomer) error
@@ -409,7 +416,10 @@ type AICustomerRepository interface {
 	ListCandidateJokes(ctx context.Context, jokeIDs []int64) ([]CandidateJoke, error)
 	ListHoldings(ctx context.Context, roundID, aiCustomerID int64) ([]HeldJoke, error)
 	// BuyJoke locks the customer row, deducts budget, inserts purchase + event, +1 points.
-	BuyJoke(ctx context.Context, roundID, aiCustomerID, jokeID, teamID int64, price float64) error
+	// maxSales above 0 is the most times the joke may sell this round, counting
+	// the team's other jokes with the same text: past it, BuyJoke returns
+	// ErrSoldOut and sells nothing.
+	BuyJoke(ctx context.Context, roundID, aiCustomerID, jokeID, teamID int64, price float64, maxSales int) error
 	// SwapJoke returns weakestHeld and buys jokeID in one transaction.
 	SwapJoke(ctx context.Context, roundID, aiCustomerID, buyJokeID, buyTeamID, returnJokeID, returnTeamID int64, price float64) error
 	ListMarket(ctx context.Context, roundID int64) ([]MarketJoke, error)
@@ -421,7 +431,8 @@ type AICustomerRepository interface {
 	// the same clock that stamped rounds.started_at and so arrives_at.
 	ClaimDueCustomers(ctx context.Context, roundID int64, now time.Time) ([]domain.AICustomer, error)
 	// ListPublishedCandidates returns every published, classified joke in the
-	// round with its team and true fit — the shelf a Lean customer shops from.
+	// round that is not sold out, with its team and true fit: the shelf a Lean
+	// customer shops from.
 	ListPublishedCandidates(ctx context.Context, roundID int64) ([]CandidateJoke, error)
 	// TopicCounts counts a round's customers, published jokes and sales by topic.
 	TopicCounts(ctx context.Context, roundID int64) (*TopicCounts, error)

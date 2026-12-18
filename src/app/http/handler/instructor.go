@@ -242,6 +242,7 @@ func partialConfig(req *dto.ConfigRequest) *usecase.PartialRoundConfig {
 		CustomersPerTeam:          req.CustomersPerTeam,
 		CustomersPerMinutePerTeam: req.CustomersPerMinutePerTeam,
 		StartingBalance:           req.StartingBalance,
+		MaxSalesPerJoke:           req.MaxSalesPerJoke,
 	}
 }
 
@@ -271,6 +272,7 @@ func hasConfigFields(req *dto.ConfigRequest) bool {
 		req.CustomersPerTeam != nil ||
 		req.CustomersPerMinutePerTeam != nil ||
 		req.StartingBalance != nil ||
+		req.MaxSalesPerJoke != nil ||
 		req.IdealProfile != nil
 }
 

@@ -3,6 +3,7 @@ package usecase
 import (
 	"math"
 	"math/rand"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,4 +85,37 @@ func chooseBasket(cands []ports.CandidateJoke, n int, base float64, rng *rand.Ra
 // trimmed, lower-cased, with internal whitespace runs collapsed to one space.
 func normaliseJokeText(s string) string {
 	return strings.ToLower(strings.Join(strings.Fields(s), " "))
+}
+
+// sameJoke reports whether two candidates are one joke to a customer.
+func sameJoke(a, b ports.CandidateJoke) bool {
+	if a.JokeID == b.JokeID {
+		return true
+	}
+	key := normaliseJokeText(a.Text)
+	return key != "" && key == normaliseJokeText(b.Text)
+}
+
+// withoutJoke is the shelf without a sold-out joke and its team's copies of it,
+// which share the limit. Another team's joke with the same words still sells.
+func withoutJoke(shelf []ports.CandidateJoke, gone ports.CandidateJoke) []ports.CandidateJoke {
+	out := make([]ports.CandidateJoke, 0, len(shelf))
+	for _, c := range shelf {
+		if c.TeamID != gone.TeamID || !sameJoke(c, gone) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// withoutPicked is the candidates left for a customer's next try: everything
+// that is not one of the jokes already picked, bought or sold out.
+func withoutPicked(cands, picked []ports.CandidateJoke) []ports.CandidateJoke {
+	out := make([]ports.CandidateJoke, 0, len(cands))
+	for _, c := range cands {
+		if !slices.ContainsFunc(picked, func(p ports.CandidateJoke) bool { return sameJoke(c, p) }) {
+			out = append(out, c)
+		}
+	}
+	return out
 }

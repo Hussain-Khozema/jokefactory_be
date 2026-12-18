@@ -35,8 +35,8 @@ func TestLoginAndResetGiveRound1FiveAndRound2Ten(t *testing.T) {
 			}
 			if rd.BatchSize != want.batchSize || rd.Status != domain.RoundConfigured || rd.MarketMode != domain.MarketLean ||
 				rd.ShippingFeeStandard != 0 || rd.StorageFeePerJokeMinute != 0 || rd.CostOfDiscard != 0 ||
-				rd.CostOfPublishing != 0.5 || rd.HostingFeePerJokeMinute != 0 || rd.StartedAt != nil ||
-				rd.StartingBalance != 20 || rd.CustomersPerMinutePerTeam != 2 {
+				rd.CostOfPublishing != 0.25 || rd.HostingFeePerJokeMinute != 0 || rd.StartedAt != nil ||
+				rd.StartingBalance != 20 || rd.MaxSalesPerJoke != 20 || rd.CustomersPerMinutePerTeam != 2 {
 				t.Fatalf("%s: round %d = %+v; want CONFIGURED LEAN, batch size %d, the default costs and arrivals",
 					when, want.id, rd, want.batchSize)
 			}
@@ -158,7 +158,7 @@ func TestConfigLocksLeanFeesOnceStarted(t *testing.T) {
 		"shipping large":    func(c *domain.RoundConfig) { c.ShippingFeeLarge = 4 },
 		"storage":           func(c *domain.RoundConfig) { c.StorageFeePerJokeMinute = 0.2 },
 		"hosting":           func(c *domain.RoundConfig) { c.HostingFeePerJokeMinute = 0.1 },
-		"listing":           func(c *domain.RoundConfig) { c.CostOfPublishing = 0.25 },
+		"listing":           func(c *domain.RoundConfig) { c.CostOfPublishing = 0.75 },
 		"discard":           func(c *domain.RoundConfig) { c.CostOfDiscard = 0.05 },
 	} {
 		t.Run(name, func(t *testing.T) {

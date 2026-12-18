@@ -270,6 +270,16 @@ Customers no longer all want the same topic. A round's ideal `TOPIC` holds three
 
 Rollback: redeploy the previous frontend and backend, then `make migrate-down` once (0013). It cuts stored ideals back to their most wanted topic, which the previous backend needs.
 
+### Deploying the sales limit per joke and the new defaults (migration 0014)
+
+One joke sells at most `max_sales_per_joke` times in a round (default 20, 0 = no limit, locked once the round starts), then it is sold out: it leaves the shelf, and `sold_out` is true on the market, batches and feedback endpoints. A team's copies of the same text (`jokes.text_key`: no case, no extra spaces) share the limit. `BuyJoke` counts under a lock on the team's row, so the limit holds however many polls serve customers at once, and a customer whose pick has just sold out picks another joke. New defaults: price $1, $0.25 per released joke, buy threshold 3.5 of 6, jitter 0.5.
+
+1. Migrate first: `DB_DSN=<DSN> make migrate-up`, then `make migrate-status` and confirm 0014 is Applied. It adds `rounds.max_sales_per_joke` (0 for existing rounds) and the generated `jokes.text_key`; the new backend reads both, and an older backend ignores them.
+2. Deploy the backend, then the frontend.
+3. Press **Reset Game** before the next class: existing rounds keep their stored prices and no limit until then.
+
+Rollback: redeploy the previous images; leave the columns in place.
+
 ## Make targets
 
 ```bash

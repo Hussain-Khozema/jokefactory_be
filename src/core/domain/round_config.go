@@ -45,6 +45,10 @@ type RoundConfig struct {
 
 	// StartingBalance is each team's cash at the start of the round.
 	StartingBalance float64
+
+	// MaxSalesPerJoke is how many times a LEAN round sells one joke before it
+	// is sold out; a team's copies of the same text share it. 0 means no limit.
+	MaxSalesPerJoke int
 }
 
 // IdealProfile maps each selectable dimension to its ideal category.
@@ -84,6 +88,7 @@ func DefaultRoundConfig() RoundConfig {
 		CustomersPerTeam:          DefaultCustomersPerTeam,
 		CustomersPerMinutePerTeam: DefaultCustomersPerMinutePerTeam,
 		StartingBalance:           DefaultStartingBalance,
+		MaxSalesPerJoke:           DefaultMaxSalesPerJoke,
 	}
 }
 
@@ -122,5 +127,6 @@ func ConfigFromRound(r *Round) RoundConfig {
 		CustomersPerMinutePerTeam: r.CustomersPerMinutePerTeam,
 		MarketTeams:               r.MarketTeams,
 		StartingBalance:           r.StartingBalance,
+		MaxSalesPerJoke:           r.MaxSalesPerJoke,
 	}
 }

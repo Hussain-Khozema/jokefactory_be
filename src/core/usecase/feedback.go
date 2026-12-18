@@ -58,6 +58,8 @@ type JokeFeedback struct {
 	JokeCount int
 	// SoldCount is how many times the joke sold this round, returns included.
 	SoldCount int
+	// SoldOut: see domain.Joke.
+	SoldOut bool
 	// Dimensions is every dimension's level and result; empty until the joke
 	// is classified.
 	Dimensions []DimensionResult
@@ -125,6 +127,7 @@ func (s *FeedbackService) Get(ctx context.Context, roundID, teamID, userID int64
 			ImproveHints:      hints,
 			JokeCount:         max(row.JokeCount, 1),
 			SoldCount:         row.SoldCount,
+			SoldOut:           row.SoldOut,
 			Dimensions:        dimensionResults(row, round.FeedbackPassThreshold),
 		})
 	}

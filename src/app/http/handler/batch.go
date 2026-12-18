@@ -87,6 +87,7 @@ func (h *BatchHandler) List(c *gin.Context) {
 				"publish_status": j.PublishStatus,
 				"published_at":   j.PublishedAt,
 				"sold_count":     j.SoldCount,
+				"sold_out":       j.SoldOut,
 				"first_sold_at":  j.FirstSoldAt,
 			})
 		}

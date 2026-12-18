@@ -97,18 +97,19 @@ func (r *Repositories) ListBatchesByTeam(ctx context.Context, roundID, teamID in
 	// +1 event, so only the log remembers that the joke ever sold.
 	jokeRows, err := r.pg.Pool.Query(ctx, `
 		SELECT j.joke_id, j.batch_id, j.joke_text, j.joke_title, j.publish_status,
-		       j.published_at, j.created_at, COALESCE(sc.sold_count, 0), fs.first_sold_at
+		       j.published_at, j.created_at, COALESCE(sc.sold_count, 0), fs.first_sold_at, `+soldOutExpr+`
 		FROM jokes j
+		JOIN batches b ON b.batch_id = j.batch_id
 		LEFT JOIN (
 		    SELECT joke_id, COUNT(*)::int AS sold_count
-		    FROM purchases WHERE round_id = $2 GROUP BY joke_id
+		    FROM purchases WHERE round_id = $1 GROUP BY joke_id
 		) sc ON sc.joke_id = j.joke_id
 		LEFT JOIN (
 		    SELECT joke_id, MIN(created_at) AS first_sold_at
-		    FROM purchase_events WHERE round_id = $2 AND delta = 1 GROUP BY joke_id
-		) fs ON fs.joke_id = j.joke_id
-		WHERE j.batch_id = ANY($1)
-		ORDER BY j.batch_id, j.joke_id`, batchIDs, roundID)
+		    FROM purchase_events WHERE round_id = $1 AND delta = 1 GROUP BY joke_id
+		) fs ON fs.joke_id = j.joke_id`+soldOutJoins+`
+		WHERE j.batch_id = ANY($2)
+		ORDER BY j.batch_id, j.joke_id`, roundID, batchIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +119,7 @@ func (r *Repositories) ListBatchesByTeam(ctx context.Context, roundID, teamID in
 	for jokeRows.Next() {
 		var j domain.Joke
 		if err := jokeRows.Scan(&j.ID, &j.BatchID, &j.Text, &j.Title, &j.PublishStatus,
-			&j.PublishedAt, &j.CreatedAt, &j.SoldCount, &j.FirstSoldAt); err != nil {
+			&j.PublishedAt, &j.CreatedAt, &j.SoldCount, &j.FirstSoldAt, &j.SoldOut); err != nil {
 			return nil, err
 		}
 		jokeMap[j.BatchID] = append(jokeMap[j.BatchID], j)

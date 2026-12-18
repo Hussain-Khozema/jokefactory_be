@@ -34,6 +34,7 @@ func feesFixture(t *testing.T) (*testutil.Store, *domain.Round) {
 	st.Teams = []domain.Team{{ID: 1, Name: "Team 1"}, {ID: 2, Name: "Team 2"}}
 	cfg := testutil.FiveFees(domain.DefaultRoundConfigFor(2))
 	cfg.StorageFeePerJokeMinute = 0.10
+	cfg.MarketPrice = 1
 	if _, err := st.InsertRoundConfig(ctx, 2, &cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func feesFixture(t *testing.T) (*testutil.Store, *domain.Round) {
 
 	st.AICustomers[1] = &domain.AICustomer{ID: 1, RoundID: 2, StartingBudget: 3, RemainingBudget: 3}
 	st.NextAICust = 2
-	if err := st.BuyJoke(ctx, 2, 1, 1, 1, 1); err != nil {
+	if err := st.BuyJoke(ctx, 2, 1, 1, 1, 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	// Stamp the sale at T+6: BuyJoke uses the wall clock.
@@ -115,7 +116,7 @@ func TestLeanFeesInStatsAndCharts(t *testing.T) {
 	svc := usecase.NewStatsService(st, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	near := func(got, want float64) bool { return math.Abs(got-want) < 1e-9 }
 	want := map[int64]struct{ shipping, storage, hosting, profit float64 }{
-		1: {8, 1.50, 0.20, -7.95},
+		1: {8, 1.50, 0.20, -8.95},
 		2: {6, 0, 0, -6.15},
 	}
 

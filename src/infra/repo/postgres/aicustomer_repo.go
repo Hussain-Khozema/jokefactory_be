@@ -138,6 +138,7 @@ func (r *Repositories) BuyJoke(
 	ctx context.Context,
 	roundID, aiCustomerID, jokeID, teamID int64,
 	price float64,
+	maxSales int,
 ) error {
 	return r.pg.WithTx(ctx, func(tx pgx.Tx) error {
 		var remaining float64
@@ -153,6 +154,11 @@ func (r *Repositories) BuyJoke(
 		}
 		if remaining < price {
 			return domain.NewConflictError("insufficient budget")
+		}
+		if maxSales > 0 {
+			if err := checkNotSoldOut(ctx, tx, roundID, jokeID, teamID, maxSales); err != nil {
+				return err
+			}
 		}
 
 		tag, err := tx.Exec(ctx, `
@@ -185,6 +191,47 @@ func (r *Repositories) BuyJoke(
 		return err
 	})
 }
+
+// checkNotSoldOut returns ports.ErrSoldOut when the team's jokes with this
+// joke's text have sold maxSales times this round. It locks the team's row
+// first, so purchases of one team's jokes count and sell one after another and
+// the limit holds however many polls serve customers at once.
+func checkNotSoldOut(ctx context.Context, tx pgx.Tx, roundID, jokeID, teamID int64, maxSales int) error {
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM teams WHERE id = $1 FOR NO KEY UPDATE`, teamID); err != nil {
+		return err
+	}
+	var sold int
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*)::int
+		FROM purchases p
+		JOIN jokes j ON j.joke_id = p.joke_id
+		WHERE p.round_id = $1 AND p.team_id = $2
+		  AND j.text_key = (SELECT text_key FROM jokes WHERE joke_id = $3)`,
+		roundID, teamID, jokeID).Scan(&sold); err != nil {
+		return err
+	}
+	if sold >= maxSales {
+		return ports.ErrSoldOut
+	}
+	return nil
+}
+
+// soldOutJoins and soldOutExpr say whether a published joke is sold out: they join on
+// jokes j and batches b, and take the round as $1. Only LEAN rounds have the
+// limit (see BuyJoke's maxSales).
+const (
+	soldOutJoins = `
+		JOIN rounds cap ON cap.round_id = b.round_id
+		LEFT JOIN (
+		  SELECT p.team_id, sj.text_key, COUNT(*)::int AS sold
+		  FROM purchases p JOIN jokes sj ON sj.joke_id = p.joke_id
+		  WHERE p.round_id = $1
+		  GROUP BY p.team_id, sj.text_key
+		) same ON same.team_id = b.team_id AND same.text_key = j.text_key`
+	soldOutExpr = `(j.publish_status = 'PUBLISHED'
+		        AND cap.market_mode = 'LEAN' AND cap.max_sales_per_joke > 0
+		        AND COALESCE(same.sold, 0) >= cap.max_sales_per_joke)`
+)
 
 func (r *Repositories) SwapJoke(
 	ctx context.Context,
@@ -253,7 +300,7 @@ func (r *Repositories) SwapJoke(
 func (r *Repositories) ListMarket(ctx context.Context, roundID int64) ([]ports.MarketJoke, error) {
 	rows, err := r.pg.Pool.Query(ctx, `
 		SELECT j.joke_id, j.joke_text, j.joke_title, b.team_id, t.name,
-		       COALESCE(sc.sold_count, 0), j.published_at
+		       COALESCE(sc.sold_count, 0), j.published_at, `+soldOutExpr+`
 		FROM jokes j
 		JOIN batches b ON b.batch_id = j.batch_id
 		JOIN teams t ON t.id = b.team_id
@@ -262,7 +309,7 @@ func (r *Repositories) ListMarket(ctx context.Context, roundID int64) ([]ports.M
 		  FROM purchases
 		  WHERE round_id = $1
 		  GROUP BY joke_id
-		) sc ON sc.joke_id = j.joke_id
+		) sc ON sc.joke_id = j.joke_id`+soldOutJoins+`
 		WHERE b.round_id = $1 AND j.publish_status = 'PUBLISHED'
 		ORDER BY j.published_at ASC NULLS LAST, j.joke_id ASC`, roundID)
 	if err != nil {
@@ -275,7 +322,7 @@ func (r *Repositories) ListMarket(ctx context.Context, roundID int64) ([]ports.M
 		var m ports.MarketJoke
 		if err := rows.Scan(
 			&m.JokeID, &m.JokeText, &m.JokeTitle, &m.TeamID, &m.TeamName,
-			&m.SoldCount, &m.PublishedAt,
+			&m.SoldCount, &m.PublishedAt, &m.SoldOut,
 		); err != nil {
 			return nil, err
 		}
@@ -316,7 +363,7 @@ func (r *Repositories) ClaimDueCustomers(ctx context.Context, roundID int64, _ t
 
 // ListPublishedCandidates returns the round's current shelf: every published,
 // classified joke with its team and true fit, leaving out texts that hold
-// several jokes (never for sale).
+// several jokes and jokes that are sold out (neither is for sale).
 func (r *Repositories) ListPublishedCandidates(ctx context.Context, roundID int64) ([]ports.CandidateJoke, error) {
 	rows, err := r.pg.Pool.Query(ctx, `
 		SELECT j.joke_id, b.team_id, b.round_id, jf.true_fit, j.joke_text,
@@ -325,9 +372,9 @@ func (r *Repositories) ListPublishedCandidates(ctx context.Context, roundID int6
 		JOIN batches b ON b.batch_id = j.batch_id
 		JOIN joke_fit jf ON jf.joke_id = j.joke_id
 		LEFT JOIN joke_dimension_values dv ON dv.joke_id = j.joke_id AND dv.dimension = 'TOPIC'
-		LEFT JOIN joke_dim_fit df ON df.joke_id = j.joke_id AND df.dimension = 'TOPIC'
+		LEFT JOIN joke_dim_fit df ON df.joke_id = j.joke_id AND df.dimension = 'TOPIC'`+soldOutJoins+`
 		WHERE b.round_id = $1 AND j.publish_status = 'PUBLISHED'
-		  AND jf.joke_count = 1`, roundID)
+		  AND jf.joke_count = 1 AND NOT `+soldOutExpr, roundID)
 	if err != nil {
 		return nil, err
 	}

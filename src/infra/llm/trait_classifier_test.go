@@ -112,7 +112,7 @@ func TestTraitClassifierRefusesABadCorpus(t *testing.T) {
 }
 
 // The corpus scores as the pilot expects against PilotIdeal: most jokes below
-// the customers' default bar of 4, about 1 in 6 (12–22 %) at or over it.
+// the customers' default bar of 3.5, about 1 in 4 (20–30 %) at or over it.
 func TestTraitCorpusFitAgainstThePilotIdeal(t *testing.T) {
 	c, err := NewTraitClassifier()
 	if err != nil {
@@ -137,7 +137,7 @@ func TestTraitCorpusFitAgainstThePilotIdeal(t *testing.T) {
 			over++
 		}
 	}
-	if share := float64(over) / float64(len(out)); share < 0.12 || share > 0.22 {
-		t.Fatalf("%d of %d jokes clear the default bar; want 12–22 %%", over, len(out))
+	if share := float64(over) / float64(len(out)); share < 0.20 || share > 0.30 {
+		t.Fatalf("%d of %d jokes clear the default bar; want 20–30 %%", over, len(out))
 	}
 }

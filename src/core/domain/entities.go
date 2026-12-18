@@ -64,6 +64,10 @@ type Round struct {
 	// StartingBalance is each team's cash at the start of the round.
 	StartingBalance float64
 
+	// MaxSalesPerJoke is how many times a LEAN round sells one joke before it
+	// is sold out; a team's copies of the same text share it. 0 means no limit.
+	MaxSalesPerJoke int
+
 	StartedAt      *time.Time
 	EndedAt        *time.Time
 	CreatedAt      time.Time
@@ -122,6 +126,9 @@ type Joke struct {
 	// holdings: a joke every buyer returned has SoldCount 0 but keeps its
 	// timestamp, which is what the sales lead-time reads.
 	FirstSoldAt *time.Time
+	// SoldOut is true once the joke, with its team's copies of it, has sold the
+	// round's MaxSalesPerJoke times: no customer can buy it any more.
+	SoldOut bool
 }
 
 // AICustomer is a simulated buyer for a round.

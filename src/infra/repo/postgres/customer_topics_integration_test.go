@@ -72,7 +72,7 @@ func TestCustomerTopicsIntegration(t *testing.T) {
 		if c.Topic != "Work" && c.Topic != "Animals" {
 			t.Fatalf("claimed customer lost its topic: %+v", c)
 		}
-		if err := repo.BuyJoke(ctx, 1, c.ID, joke, team, 2); err != nil {
+		if err := repo.BuyJoke(ctx, 1, c.ID, joke, team, 2, 0); err != nil {
 			t.Fatal(err)
 		}
 	}

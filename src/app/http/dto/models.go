@@ -72,6 +72,9 @@ type FeedbackJoke struct {
 	JokeCount int `json:"joke_count"`
 	// SoldCount is how many customers bought the joke.
 	SoldCount int `json:"sold_count"`
+	// SoldOut is true once the joke, with the team's copies of it, has sold
+	// max_sales_per_joke times.
+	SoldOut bool `json:"sold_out"`
 	// Dimensions is, for every released joke, each dimension's level (category)
 	// and whether it landed, sold or not; [] until the joke is classified.
 	Dimensions []FeedbackDimension `json:"dimensions"`
@@ -128,6 +131,10 @@ type ConfigRequest struct {
 
 	// StartingBalance (>= 0): each team's cash at the start. Locked once started.
 	StartingBalance *float64 `json:"starting_balance"`
+
+	// MaxSalesPerJoke (0-100000): times one joke can sell before it is sold
+	// out; 0 means no limit. Locked once started.
+	MaxSalesPerJoke *int `json:"max_sales_per_joke"`
 }
 
 // IdealProfileToDomain converts a string-keyed map to domain.IdealProfile.

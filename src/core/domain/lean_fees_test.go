@@ -16,8 +16,8 @@ func TestDefaultRoundConfigIsTheLeanRuleSet(t *testing.T) {
 	if cfg.StorageFeePerJokeMinute != 0 || cfg.CostOfDiscard != 0 {
 		t.Fatalf("storage %v, discard %v; want 0, 0", cfg.StorageFeePerJokeMinute, cfg.CostOfDiscard)
 	}
-	if cfg.CostOfPublishing != 0.50 || cfg.HostingFeePerJokeMinute != 0 {
-		t.Fatalf("listing %v, hosting %v; want 0.50, 0", cfg.CostOfPublishing, cfg.HostingFeePerJokeMinute)
+	if cfg.CostOfPublishing != 0.25 || cfg.HostingFeePerJokeMinute != 0 {
+		t.Fatalf("listing %v, hosting %v; want 0.25, 0", cfg.CostOfPublishing, cfg.HostingFeePerJokeMinute)
 	}
 	if cfg.WIPLimit != 0 || cfg.PreferenceBase != 5 || cfg.CustomerCount != 150 || cfg.ArrivalWindowSeconds != 900 {
 		t.Fatalf("wip %d, preference base %v, customers %d, window %d; want 0, 5, 150, 900",

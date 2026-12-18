@@ -50,6 +50,10 @@ type PublicRound struct {
 
 	// StartingBalance is each team's cash at the start of the round.
 	StartingBalance float64 `json:"starting_balance"`
+
+	// MaxSalesPerJoke is how many times one joke can sell before it is sold
+	// out (0 = no limit). Students see it, so a sold-out joke is no surprise.
+	MaxSalesPerJoke int `json:"max_sales_per_joke"`
 }
 
 // InstructorRound includes engine knobs instructors may tune.
@@ -103,6 +107,7 @@ func ToPublicRound(rd *domain.Round) PublicRound {
 		CustomersPerMinutePerTeam: rd.CustomersPerMinutePerTeam,
 		MarketTeams:               rd.MarketTeams,
 		StartingBalance:           rd.StartingBalance,
+		MaxSalesPerJoke:           rd.MaxSalesPerJoke,
 	}
 }
 

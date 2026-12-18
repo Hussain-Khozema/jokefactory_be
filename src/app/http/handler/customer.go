@@ -53,6 +53,7 @@ func (h *CustomerHandler) Market(c *gin.Context) {
 			"team_id":    it.TeamID,
 			"team_name":  it.TeamName,
 			"sold_count": it.SoldCount,
+			"sold_out":   it.SoldOut,
 		}
 		if it.PublishedAt != nil {
 			item["published_at"] = it.PublishedAt.UTC().Format(time.RFC3339Nano)

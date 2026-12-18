@@ -172,7 +172,8 @@ func leanSettingsChanged(r *domain.Round, cfg *domain.RoundConfig) bool {
 		!sameAtScale(r.CustomersPerMinutePerTeam, cfg.CustomersPerMinutePerTeam, 100) ||
 		!sameAtScale(r.BuyThreshold, cfg.BuyThreshold, 100) ||
 		!sameAtScale(r.Jitter, cfg.Jitter, 100) ||
-		!sameAtScale(r.StartingBalance, cfg.StartingBalance, 100)
+		!sameAtScale(r.StartingBalance, cfg.StartingBalance, 100) ||
+		r.MaxSalesPerJoke != cfg.MaxSalesPerJoke
 }
 
 func sameAtScale(a, b, scale float64) bool {
@@ -245,6 +246,9 @@ func validateLeanConfig(cfg *domain.RoundConfig) error {
 		return domain.NewValidationError("customers_per_minute_per_team",
 			"must be between 0 and 60 (0 means customers arrive over arrival_window_seconds)")
 	}
+	if cfg.MaxSalesPerJoke < 0 || cfg.MaxSalesPerJoke > maxMaxSalesPerJoke {
+		return domain.NewValidationError("max_sales_per_joke", "must be between 0 and 100000 (0 means no limit)")
+	}
 	// The column is NUMERIC(6,2) CHECK > 1: validate the value Postgres will
 	// store, so 1.001 (stored as 1.00) is a 400 rather than a DB error.
 	if math.Round(cfg.PreferenceBase*100)/100 <= 1 {
@@ -260,6 +264,9 @@ const maxCustomersPerTeam = 1000
 // maxCustomersPerMinutePerTeam caps the steady arrival rate (one customer a
 // second per team).
 const maxCustomersPerMinutePerTeam = 60
+
+// maxMaxSalesPerJoke is far above what any class sells and well inside INT.
+const maxMaxSalesPerJoke = 100_000
 
 // maxStartingBalance keeps starting_balance well inside its NUMERIC(10,2) column.
 const maxStartingBalance = 1_000_000
@@ -622,6 +629,9 @@ func MergeConfig(base *domain.RoundConfig, overlay *PartialRoundConfig) domain.R
 	if overlay.StartingBalance != nil {
 		cfg.StartingBalance = *overlay.StartingBalance
 	}
+	if overlay.MaxSalesPerJoke != nil {
+		cfg.MaxSalesPerJoke = *overlay.MaxSalesPerJoke
+	}
 	return cfg
 }
 
@@ -661,4 +671,6 @@ type PartialRoundConfig struct {
 	CustomersPerMinutePerTeam *float64
 	// StartingBalance: nil keeps the existing value.
 	StartingBalance *float64
+	// MaxSalesPerJoke: nil keeps the existing value; 0 means no limit.
+	MaxSalesPerJoke *int
 }

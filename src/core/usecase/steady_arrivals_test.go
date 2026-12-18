@@ -179,8 +179,8 @@ func (s *lockedStore) ListPublishedCandidates(ctx context.Context, roundID int64
 	return s.Store.ListPublishedCandidates(ctx, roundID)
 }
 
-func (s *lockedStore) BuyJoke(ctx context.Context, roundID, customerID, jokeID, teamID int64, price float64) error {
+func (s *lockedStore) BuyJoke(ctx context.Context, roundID, customerID, jokeID, teamID int64, price float64, maxSales int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.Store.BuyJoke(ctx, roundID, customerID, jokeID, teamID, price)
+	return s.Store.BuyJoke(ctx, roundID, customerID, jokeID, teamID, price, maxSales)
 }

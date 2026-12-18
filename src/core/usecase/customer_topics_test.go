@@ -22,6 +22,8 @@ const threeTopics = "Work|Animals|Food"
 func topicRound(t *testing.T, st *testutil.Store, wanted, hiTopics string, hiFit float64) (round *domain.Round, hi int64) {
 	t.Helper()
 	round = steadyRound(t, st, 5) // 10 a minute
+	round.MaxSalesPerJoke = 0     // every buyer counts
+	st.Rounds[round.ID] = round
 	const lo int64 = 201
 	hi = 101
 	st.Ideals[round.ID] = domain.IdealProfile{domain.DimTopic: wanted}

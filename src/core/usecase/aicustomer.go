@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"math"
 	"math/rand"
@@ -171,14 +172,17 @@ func (s *AICustomerService) ServeArrivals(ctx context.Context, roundID int64, no
 		return err
 	}
 	for i := range due {
-		s.serveOne(serveCtx, round, &due[i], shelf)
+		shelf = s.serveOne(serveCtx, round, &due[i], shelf)
 	}
 	return nil
 }
 
-func (s *AICustomerService) serveOne(ctx context.Context, round *domain.Round, c *domain.AICustomer, shelf []ports.CandidateJoke) {
+// serveOne shops for one customer and returns the shelf for the next, without
+// the jokes found sold out. A joke that sells out before the customer gets to it
+// is replaced by another pick, so the limit moves sales rather than losing them.
+func (s *AICustomerService) serveOne(ctx context.Context, round *domain.Round, c *domain.AICustomer, shelf []ports.CandidateJoke) []ports.CandidateJoke {
 	if round.MarketPrice <= 0 {
-		return
+		return shelf
 	}
 	qualifying := make([]ports.CandidateJoke, 0, len(shelf))
 	for _, j := range shelf {
@@ -189,17 +193,26 @@ func (s *AICustomerService) serveOne(ctx context.Context, round *domain.Round, c
 		}
 	}
 	n := int(math.Floor(c.RemainingBudget / round.MarketPrice))
-	s.rngMu.Lock()
-	basket := chooseBasket(qualifying, n, round.PreferenceBase, s.rng)
-	s.rngMu.Unlock()
-	for _, pick := range basket {
-		if err := s.repo.BuyJoke(ctx, round.ID, c.ID, pick.JokeID, pick.TeamID, round.MarketPrice); err != nil {
-			if !domain.IsConflict(err) {
+	for n > 0 {
+		s.rngMu.Lock()
+		basket := chooseBasket(qualifying, n, round.PreferenceBase, s.rng)
+		s.rngMu.Unlock()
+		n = 0 // picks to make again
+		for _, pick := range basket {
+			err := s.repo.BuyJoke(ctx, round.ID, c.ID, pick.JokeID, pick.TeamID, round.MarketPrice, round.MaxSalesPerJoke)
+			if errors.Is(err, ports.ErrSoldOut) {
+				shelf = withoutJoke(shelf, pick)
+				n++
+			} else if err != nil && !domain.IsConflict(err) {
 				s.log.Error("lean purchase failed",
 					"round_id", round.ID, "ai_customer_id", c.ID, "joke_id", pick.JokeID, "error", err)
 			}
 		}
+		if n > 0 {
+			qualifying = withoutPicked(qualifying, basket)
+		}
 	}
+	return shelf
 }
 
 // EvaluatePurchases runs buy/swap for every AI customer against newly classified jokes.
@@ -296,7 +309,7 @@ func (s *AICustomerService) tryBuy(
 	owned map[int64]struct{},
 	holdings []ports.HeldJoke,
 ) ([]ports.HeldJoke, float64, error) {
-	if err := s.repo.BuyJoke(ctx, roundID, customerID, c.JokeID, c.TeamID, price); err != nil {
+	if err := s.repo.BuyJoke(ctx, roundID, customerID, c.JokeID, c.TeamID, price, 0); err != nil {
 		if domain.IsConflict(err) {
 			return holdings, remaining, nil
 		}

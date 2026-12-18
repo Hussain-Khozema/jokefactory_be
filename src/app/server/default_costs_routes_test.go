@@ -16,7 +16,7 @@ import (
 // (hosting included). "" when it matches.
 func defaultCostsIssue(r map[string]any) string {
 	want := map[string]float64{
-		"cost_of_publishing": 0.5, "hosting_fee_per_joke_minute": 0,
+		"cost_of_publishing": 0.25, "hosting_fee_per_joke_minute": 0,
 		"shipping_fee_small": 0, "shipping_fee_standard": 0, "shipping_fee_large": 0,
 		"storage_fee_per_joke_minute": 0, "cost_of_discard": 0,
 	}
